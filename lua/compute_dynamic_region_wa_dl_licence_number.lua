@@ -32,9 +32,9 @@ function rectangle(r)
     -- Model detects a partial region (e.g. a header banner).
     -- card_estimation factors extrapolate to the full card dimensions.
     -- Verify by checking the debug pre_ocr PNG after first test run.
-    local card_left   = min_x + lw * 0.3
+    local card_left   = min_x + lw * -0.5
     local card_top    = min_y + lh * 0
-    local card_width  = lw   * 1
+    local card_width  = lw   * 2
     local card_height = lh   * 6.25
     log(string.format("[Card] L:%.0f T:%.0f W:%.0f H:%.0f",
         card_left, card_top, card_width, card_height))
@@ -43,9 +43,9 @@ function rectangle(r)
     -- Fractions are relative to the full card bounding box.
     -- TODO: tune after first test run — check the debug pre_ocr PNG.
     local roi = {
-        left   = math.floor(card_left + card_width  * 0.67),
+        left   = math.floor(card_left + card_width  * 0.74),
         top    = math.floor(card_top  + card_height * 0.22),
-        width  = math.floor(card_width  * 0.34),
+        width  = math.floor(card_width  * 0.17),
         height = math.floor(card_height * 0.15),
         label  = "WA_DL_Licence_Number"
     }
