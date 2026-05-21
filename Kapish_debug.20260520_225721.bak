@@ -1,0 +1,276 @@
+// Debug version of Kapish.cfg
+// Adds annotated image output showing:
+//   - output/debug/*_act_pre_ocr.png  : Full rotated image with ACT OCR region rectangle (pre-OCR, ACT DL only)
+//   - output/debug/*_nsw_pre_ocr.png  : Full rotated image with NSW OCR region rectangle (pre-OCR, NSW DL only)
+//   - output/debug/*_act_region.png   : Same image with OCR result overlaid (post-OCR, ACT DL only)
+//   - output/debug/*_nsw_region.png   : Same image with OCR result overlaid (post-OCR, NSW DL only)
+//
+// Pre-OCR draw engines sit in the serial chain: DynamicRegion → Draw_PreOCR → OCR
+//   Draw_PreOCR.Output fans out to both SavePreOCR.ImageInput and OCR.Input simultaneously.
+// Post-OCR draw engines consume OCR_*.ResultWithSource (free track; OCR_*.Result goes to CombineOCRResults).
+
+[Session]
+Engine0  = Source
+Engine1  = ObjectRecognition
+Engine2  = RotateTask
+Engine3  = Filter_ACT_DL
+Engine4  = Filter_NSW_DL
+Engine5  = Filter_QLD_DL
+Engine6  = Combine_ACT
+Engine7  = Combine_NSW
+Engine8  = Combine_QLD
+Engine9  = DynamicRegion_ACT_DL_Number
+Engine10 = Draw_PreOCR_ACT
+Engine11 = SavePreOCR_ACT
+Engine12 = OCR_ACT_DL_Number
+Engine13 = DynamicRegion_NSW_DL_Number
+Engine14 = Draw_PreOCR_NSW
+Engine15 = SavePreOCR_NSW
+Engine16 = OCR_NSW_DL_Number
+Engine17 = DynamicRegion_QLD_DL_Number
+Engine18 = Draw_PreOCR_QLD
+Engine19 = SavePreOCR_QLD
+Engine20 = OCR_QLD_DL_Number
+Engine21 = Filter_TAS_DL
+Engine22 = Combine_TAS
+Engine23 = DynamicRegion_TAS_DL_Number
+Engine24 = Draw_PreOCR_TAS
+Engine25 = SavePreOCR_TAS
+Engine26 = OCR_TAS_DL_Number
+Engine27 = Filter_VIC_DL
+Engine28 = Combine_VIC
+Engine29 = DynamicRegion_VIC_DL_Number
+Engine30 = Draw_PreOCR_VIC
+Engine31 = SavePreOCR_VIC
+Engine32 = OCR_VIC_DL_Number
+Engine33 = CombineOCRResults
+Engine34 = WriteCombinedXML
+Engine35 = Response
+
+
+// ── Original pipeline engines (unchanged) ────────────────────────────────────
+
+[Source]
+Type = image
+
+[ObjectRecognition]
+Type = objectrecognition
+Database = Documents
+Geometry = SIM2
+
+[RotateTask]
+Type = rotate
+Input = ObjectRecognition.ResultWithSource
+
+[Filter_ACT_DL]
+Type = filter
+Input = ObjectRecognition.Result
+LuaScript = filters/filter_act_dl.lua
+
+[Filter_NSW_DL]
+Type = filter
+Input = ObjectRecognition.Result
+LuaScript = filters/filter_nsw_dl.lua
+
+[Filter_QLD_DL]
+Type = filter
+Input = ObjectRecognition.Result
+LuaScript = filters/filter_qld_dl.lua
+
+[Filter_TAS_DL]
+Type = filter
+Input = ObjectRecognition.Result
+LuaScript = filters/filter_tas_dl.lua
+
+[Combine_ACT]
+Type = combine
+Input0 = RotateTask.Output
+Input1 = Filter_ACT_DL.Output
+
+[Combine_NSW]
+Type = combine
+Input0 = RotateTask.Output
+Input1 = Filter_NSW_DL.Output
+
+[Combine_QLD]
+Type = combine
+Input0 = RotateTask.Output
+Input1 = Filter_QLD_DL.Output
+
+[Combine_TAS]
+Type = combine
+Input0 = RotateTask.Output
+Input1 = Filter_TAS_DL.Output
+
+[DynamicRegion_ACT_DL_Number]
+Type = setrectangle
+Input = Combine_ACT.Output
+LuaScript = compute_dynamic_region_act.lua
+
+[OCR_ACT_DL_Number]
+Type = OCR
+Input = Draw_PreOCR_ACT.Output
+Region = Input
+Languages = en
+CharacterTypes = uppercase, digit
+WordRejectThreshold = 60
+OCRMode = document
+
+[DynamicRegion_NSW_DL_Number]
+Type = setrectangle
+Input = Combine_NSW.Output
+LuaScript = compute_dynamic_region_nsw.lua
+
+[OCR_NSW_DL_Number]
+Type = OCR
+Input = Draw_PreOCR_NSW.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+
+[Filter_VIC_DL]
+Type = filter
+Input = ObjectRecognition.Result
+LuaScript = filters/filter_vic_dl.lua
+
+[Combine_VIC]
+Type = combine
+Input0 = RotateTask.Output
+Input1 = Filter_VIC_DL.Output
+
+[DynamicRegion_VIC_DL_Number]
+Type = setrectangle
+Input = Combine_VIC.Output
+LuaScript = compute_dynamic_region_vic.lua
+
+[Draw_PreOCR_VIC]
+Type = draw
+Input = DynamicRegion_VIC_DL_Number.Output
+LuaScript = draw/draw_vic_dl.lua
+
+[SavePreOCR_VIC]
+Type = imageencoder
+ImageInput = Draw_PreOCR_VIC.Output
+OutputPath = output/debug/%source.filename.stem%_vic_pre_ocr.png
+
+[OCR_VIC_DL_Number]
+Type = OCR
+Input = Draw_PreOCR_VIC.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+
+[CombineOCRResults]
+Type = combine
+Input0 = ObjectRecognition.Result
+Input1 = OCR_ACT_DL_Number.Result
+Input2 = OCR_NSW_DL_Number.Result
+Input3 = OCR_QLD_DL_Number.Result
+Input4 = OCR_TAS_DL_Number.Result
+Input5 = OCR_VIC_DL_Number.Result
+LuaScript = combine_ocr_results.lua
+
+[WriteCombinedXML]
+Type = XML
+Input = CombineOCRResults.Output
+OutputPath = output/%source.filename.stem%_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_combined_pre.xml
+
+[Response]
+Type = response
+Input = CombineOCRResults.Output
+
+
+// ── Debug engines ─────────────────────────────────────────────────────────────
+// Pre-OCR: Draw sits between DynamicRegion and OCR in the serial chain.
+//   DynamicRegion.Output → Draw_PreOCR.Output → OCR.Input  (OCR sees annotated image)
+//                                              → SavePreOCR.ImageInput  (debug PNG saved)
+
+// 1. Pre-OCR ACT — shows the computed region rectangle before OCR runs.
+//    Orange box = ROI that OCR will process.  Green polygon = ObjectRecognition boundary.
+[Draw_PreOCR_ACT]
+Type = draw
+Input = DynamicRegion_ACT_DL_Number.Output
+LuaScript = draw/draw_act_dl.lua
+
+[SavePreOCR_ACT]
+Type = imageencoder
+ImageInput = Draw_PreOCR_ACT.Output
+OutputPath = output/debug/%source.filename.stem%_act_pre_ocr.png
+
+// 2. Pre-OCR NSW — shows the computed region rectangle before OCR runs.
+//    Yellow box = ROI that OCR will process.  Blue polygon = ObjectRecognition boundary.
+[Draw_PreOCR_NSW]
+Type = draw
+Input = DynamicRegion_NSW_DL_Number.Output
+LuaScript = draw/draw_nsw_dl.lua
+
+[SavePreOCR_NSW]
+Type = imageencoder
+ImageInput = Draw_PreOCR_NSW.Output
+OutputPath = output/debug/%source.filename.stem%_nsw_pre_ocr.png
+
+// 3. Pre-OCR QLD — shows the computed region rectangle before OCR runs.
+//    Green box = ROI that OCR will process.  Maroon polygon = ObjectRecognition boundary.
+
+// 4. Pre-OCR TAS — shows the computed region rectangle before OCR runs.
+//    Cyan box = ROI that OCR will process.  Dark blue polygon = ObjectRecognition boundary.
+[DynamicRegion_TAS_DL_Number]
+Type = setrectangle
+Input = Combine_TAS.Output
+LuaScript = compute_dynamic_region_tas.lua
+
+[Draw_PreOCR_TAS]
+Type = draw
+Input = DynamicRegion_TAS_DL_Number.Output
+LuaScript = draw/draw_tas_dl.lua
+
+[SavePreOCR_TAS]
+Type = imageencoder
+ImageInput = Draw_PreOCR_TAS.Output
+OutputPath = output/debug/%source.filename.stem%_tas_pre_ocr.png
+
+[OCR_TAS_DL_Number]
+Type = OCR
+Input = Draw_PreOCR_TAS.Output
+Region = Input
+Languages = en
+WordRejectThreshold = 5
+OCRMode = auto
+ProcessTextElements = True
+
+[DynamicRegion_QLD_DL_Number]
+Type = setrectangle
+Input = Combine_QLD.Output
+LuaScript = compute_dynamic_region_qld.lua
+
+[Draw_PreOCR_QLD]
+Type = draw
+Input = DynamicRegion_QLD_DL_Number.Output
+LuaScript = draw/draw_qld_dl.lua
+
+[SavePreOCR_QLD]
+Type = imageencoder
+ImageInput = Draw_PreOCR_QLD.Output
+OutputPath = output/debug/%source.filename.stem%_qld_pre_ocr.png
+
+[OCR_QLD_DL_Number]
+Type = OCR
+Input = Draw_PreOCR_QLD.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+ProcessTextElements=True
+
+// Post-OCR: Draw consumes OCR_*.ResultWithSource (free track; OCR_*.Result goes to CombineOCRResults).
+// These images show the OCR result text overlaid on the region.
+
+

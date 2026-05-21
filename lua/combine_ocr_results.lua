@@ -8,6 +8,8 @@ function pred(input)
     -- Try different possible structures MediaServer might pass
     local act_ocr = nil
     local nsw_ocr = nil
+    local qld_ocr = nil
+    local tas_ocr = nil
     local obj_rec = nil
 
     if type(input) == "table" then
@@ -19,6 +21,14 @@ function pred(input)
         if input.record1 then
             nsw_ocr = input.record1.OCRResult
             log("Found record1 → NSW OCR")
+        end
+        if input.record2 then
+            qld_ocr = input.record2.OCRResult
+            log("Found record2 → QLD OCR")
+        end
+        if input.record3 then
+            tas_ocr = input.record3.OCRResult
+            log("Found record3 → TAS OCR")
         end
 
         -- ObjectRecognition (sometimes comes as extra data)
@@ -59,6 +69,30 @@ function pred(input)
         log("NSW OCR: '" .. result.NSW.Number .. "' (Conf: " .. tostring(result.NSW.Confidence) .. ")")
     else
         log("No NSW OCR found")
+    end
+
+    -- === QLD DL ===
+    if qld_ocr then
+        result.QLD = {
+            Number     = qld_ocr.text or "",
+            Confidence = qld_ocr.confidence or 0,
+            Region     = qld_ocr.region
+        }
+        log("QLD OCR: '" .. result.QLD.Number .. "' (Conf: " .. tostring(result.QLD.Confidence) .. ")")
+    else
+        log("No QLD OCR found")
+    end
+
+    -- === TAS DL ===
+    if tas_ocr then
+        result.TAS = {
+            Number     = tas_ocr.text or "",
+            Confidence = tas_ocr.confidence or 0,
+            Region     = tas_ocr.region
+        }
+        log("TAS OCR: '" .. result.TAS.Number .. "' (Conf: " .. tostring(result.TAS.Confidence) .. ")")
+    else
+        log("No TAS OCR found")
     end
 
     result.SourceFile = input.SourceFile or input.source or ""

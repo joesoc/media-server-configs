@@ -43,16 +43,16 @@ function rectangle(r)
     local card_left   = min_x - lw * 0.53
     local card_top    = min_y - lh * 0.04
     local card_width  = lw * 1.18
-    local card_height = lh * 4.2
+    local card_height = lh * 4.3
 
     log(string.format("[Card] L:%.0f T:%.0f W:%.0f H:%.0f", card_left, card_top, card_width, card_height))
 
     -- === Licence Number ROI - Tight and precise ===
     local license_number_roi = {
         left   = math.floor(card_left + card_width * 0.01),
-        top    = math.floor(card_top  + card_height * 0.81),
+        top    = math.floor(card_top  + card_height * 0.78),
         width  = math.floor(card_width * 0.33),
-        height = math.floor(card_height * 0.085),
+        height = math.floor(card_height * 0.110),
         label  = "NSW_DL_Licence_Number"
     }
 
