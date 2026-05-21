@@ -45,8 +45,8 @@ function rectangle(r)
     local roi = {
         left   = math.floor(card_left + card_width  * 0.67),
         top    = math.floor(card_top  + card_height * 0.22),
-        width  = math.floor(card_width  * 0.31),
-        height = math.floor(card_height * 0.1),
+        width  = math.floor(card_width  * 0.34),
+        height = math.floor(card_height * 0.15),
         label  = "WA_DL_Licence_Number"
     }
     if roi.left < 0 then roi.left = 0 end
