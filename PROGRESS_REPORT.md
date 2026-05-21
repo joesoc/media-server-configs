@@ -1,0 +1,226 @@
+# MediaServer OCR Pipeline — Progress Report
+**Date:** 21 May 2026  
+**MediaServer Version:** 26.2.0  
+**Repository:** `git@github.com:joesoc/media-server-configs.git` (branch: `main`, commit: `e0cb5b6`)
+
+---
+
+## Overview
+
+This project builds an automated OCR pipeline on top of IDOL MediaServer 26.2.0 to extract
+**licence number fields from Australian Driver's Licences (DLs)** for the following states and
+territories:
+
+| State | Identifier | Status |
+|-------|-----------|--------|
+| Australian Capital Territory | `ACT_DL` | ✅ Passing |
+| New South Wales | `NSW_DL` | ✅ Passing (most images) |
+| Queensland | `QLD_DL` | ✅ Passing |
+| Tasmania | `TAS_DL` | ✅ Passing |
+| Victoria | `VIC_DL` | ✅ Passing (front face) |
+| Western Australia | `WA_DL` | ⚠️ No output (under investigation) |
+
+The pipeline is invoked via **`Kapish.cfg`** (production) and **`Kapish_debug.cfg`** (debug, with
+pre-OCR region overlays saved as images).
+
+---
+
+## Architecture
+
+### Engine Chain (`Kapish.cfg`)
+
+```
+Source
+  └─► ObjectRecognition          (identifies card type: ACT_DL, NSW_DL, QLD_DL, …)
+        └─► RotateTask            (corrects card orientation)
+              ├─► Filter_ACT_DL  ─► Combine_ACT  ─► DynamicRegion_ACT_DL_Number  ─► OCR_ACT_DL_Number
+              ├─► Filter_NSW_DL  ─► Combine_NSW  ─► DynamicRegion_NSW_DL_Number  ─► OCR_NSW_DL_Number
+              ├─► Filter_VIC_DL  ─► Combine_VIC  ─► DynamicRegion_VIC_DL_Number  ─► OCR_VIC_DL_Number
+              ├─► Filter_WA_DL   ─► Combine_WA   ─► DynamicRegion_WA_DL_Licence_Number ─► OCR_WA_DL_Licence_Number
+              └─► Filter_QLD_DL  ─► Combine_QLD  ─► DynamicRegion_QLD_DL_Number  ─► OCR_QLD_DL_Number
+                                                                          │
+                                                              CombineOCRResults
+                                                                          │
+                                                              WriteCombinedXML  ─► Response
+```
+
+**Engine sequence in `Kapish.cfg` (Engine0–Engine25):**
+
+| # | Engine |
+|---|--------|
+| 0 | Source |
+| 1 | ObjectRecognition |
+| 2 | RotateTask |
+| 3 | Filter_ACT_DL |
+| 4 | Filter_NSW_DL |
+| 5 | Filter_VIC_DL |
+| 6 | Combine_ACT |
+| 7 | Combine_NSW |
+| 8 | Combine_VIC |
+| 9 | DynamicRegion_ACT_DL_Number |
+| 10 | OCR_ACT_DL_Number |
+| 11 | DynamicRegion_NSW_DL_Number |
+| 12 | OCR_NSW_DL_Number |
+| 13 | DynamicRegion_VIC_DL_Number |
+| 14 | OCR_VIC_DL_Number |
+| 15 | Filter_WA_DL |
+| 16 | Combine_WA_DL |
+| 17 | DynamicRegion_WA_DL_Licence_Number |
+| 18 | OCR_WA_DL_Licence_Number |
+| 19 | Filter_QLD_DL |
+| 20 | Combine_QLD |
+| 21 | DynamicRegion_QLD_DL_Number |
+| 22 | OCR_QLD_DL_Number |
+| 23 | CombineOCRResults |
+| 24 | WriteCombinedXML |
+| 25 | Response |
+
+### Pattern Per State
+
+Each state follows the same structural pattern:
+
+1. **Filter** (`filters/filter_<state>_dl.lua`) — passes only records whose
+   `ObjectRecognitionResult.identity.identifier` matches the target state.
+2. **Combine** — joins the rotated image (`RotateTask.Output`) with the filtered
+   ObjectRecognition result, producing a single record that carries both image and detection
+   metadata.
+3. **DynamicRegion / `setrectangle`** — calls a Lua script (`compute_dynamic_region_<state>.lua`)
+   that reads the ObjectRecognition bounding-box geometry and returns one or more `{left, top,
+   width, height}` ROI rectangles targeting the licence number field.
+4. **OCR** — runs the IDOL OCR engine on the computed region (`CharacterTypes = digit`,
+   `OCRMode = document`).
+
+### Output
+
+- **`CombineOCRResults`** — merges all per-state OCR records with the ObjectRecognition result
+  into a single XML record.
+- **`WriteCombinedXML`** — writes the combined record to `output/<filename>.xml`.
+- **`xsl/transformed_combined.xsl`** — post-processing XSL that transforms the raw combined XML
+  into named fields (`LICENSE_TYPE`, `LICENSE_CONFIDENCE`, `ACT_DL_NUMBER`, `NSW_DL_NUMBER`, etc.)
+  for downstream indexing.
+
+---
+
+## Lua Region-Computation Scripts
+
+| Script | Notes |
+|--------|-------|
+| `compute_dynamic_region_act.lua` | Uses ObjectRecognition boundary directly (model trained on full card) |
+| `compute_dynamic_region_nsw.lua` | Multi-pass: wide anchor scan, then narrow number extraction |
+| `compute_dynamic_region_vic.lua` | ObjectRecognition boundary ≈ full card; licence number at top-right |
+| `compute_dynamic_region_tas.lua` | ObjectRecognition boundary ≈ full card; licence number at top-right |
+| `compute_dynamic_region_wa_dl_licence_number.lua` | ObjectRecognition boundary ≈ full card |
+| `compute_dynamic_region_qld.lua` | **Special case** — see QLD section below |
+
+### QLD Special Case
+
+The QLD ObjectRecognition model detects **two sub-card features** rather than the full card:
+
+- **Feature A** — top-left "Queensland" text logo (approx x: 0–35 %, y: 0–15 % of card)
+- **Feature B** — bottom-right Queensland Government logo (approx x: 69–97 %, y: 74–91 % of card)
+
+`compute_dynamic_region_qld.lua` (v2) identifies which feature is present using the Y centroid of
+the bounding box:
+
+- If `feat_cy < 150` → **Feature A** (top-left text): infer full card as
+  `card_width = feat_width / 0.35`, `card_height = card_width / 1.585`
+- Else → **Feature B** (bottom-right logo): infer full card from
+  `card_width = feat_width / 0.28`, `card_height = feat_height / 0.17`
+
+The licence number ROI is then computed at **x: 65–98 %, y: 3–14 %** of the inferred full card.
+
+---
+
+## Bugs Fixed
+
+### 1. XSL Dual-Detection Cross-Contamination
+
+**Problem:** When ObjectRecognition returned more than one result for a single image (e.g., both
+`VIC_DL` at 96 % and `TAS_DL` at 91 %), the XSL `<xsl:if>` conditions using
+`//ObjectRecognitionResult/identity/identifier = 'X'` matched *any* node in the document, causing
+output fields for *multiple* states to be populated simultaneously.
+
+**Fix:** Changed all conditions to `(//ObjectRecognitionResult)[1]/identity/identifier = 'X'`,
+restricting the test to the highest-confidence (first) detection only.
+
+### 2. inputPin Shift With Multiple ObjectRecognition Results
+
+**Problem:** With N ObjectRecognition results, the `inputPin` attribute on downstream OCR records
+inside `CombineOCRResults` shifted by `(N−1)`, making `inputPin`-based XSL selectors
+non-deterministic.
+
+**Fix:** Replaced all `//record[@inputPin='N']/OCRResult/text` selectors with
+`//record[trackname='OCR_<STATE>_<FIELD>.Result']/OCRResult/text`, which is immune to input-pin
+reordering.
+
+### 3. QLD OCR Region Targeting Wrong Area
+
+**Problem:** The original `compute_dynamic_region_qld.lua` assumed the ObjectRecognition boundary
+equalled the full card and computed the OCR region as a fraction of that (small) feature box.
+This placed the ROI in the top-left corner of the card (near the detected "Queensland" logo
+feature) rather than at the top-right where the licence number is printed.
+
+**Fix:** Rewrote the script (v2) to detect which of the two QLD features is present, infer the
+full card dimensions from the known fractional size of each feature, and then correctly target the
+top-right licence number region.
+
+---
+
+## Debug Configuration (`Kapish_debug.cfg`)
+
+`Kapish_debug.cfg` extends the production chain with additional `Draw` and `Save` engines that
+annotate and save pre-OCR region images for each state:
+
+```
+DynamicRegion_<STATE>_DL_Number
+  └─► Draw_PreOCR_<STATE>   (overlays green OCR ROI + maroon ObjectRecognition polygon)
+        └─► SavePreOCR_<STATE>  → output/debug/<filename>_<state>_pre_ocr.png
+              └─► OCR_<STATE>_DL_Number
+```
+
+The `draw/draw_<state>_dl.lua` scripts render:
+- **Green box** — the computed OCR region (from `DynamicRegion`)
+- **Maroon polygon** — the raw ObjectRecognition detection boundary
+- **OCR result text** — overlaid below the green box after OCR runs
+
+---
+
+## Test Results (latest run — 21 May 2026)
+
+Test harness: `code/unittestforOCRProdV2.py`
+
+| Image | Type | Expected | Extracted | Result |
+|-------|------|----------|-----------|--------|
+| ACT-DL.png | ACT_DL | 0148103 | 0148103 | ✅ PASS |
+| NSW-DL.png | NSW_DL | 99473476 | 99473476 | ✅ PASS |
+| NSW-DL-Test.png | NSW_DL | 11214255 | 1474 | ❌ FAIL |
+| Sample Driver Licence - NSW (Front) 2.jpg | NSW_DL | 11208313 | 11208313 | ✅ PASS |
+| QLD-DL.png | QLD_DL | 082835927 | 082835927 | ✅ PASS |
+| TAS-DL.png | TAS_DL | 5548604 | 5548604 | ✅ PASS |
+| VIC-DL-Front.jpg | VIC_DL | 987654321 | 987654321 | ✅ PASS |
+| VIC-DL-Back.png | — | — | — | ⚠️ NO OUTPUT |
+| WA-DL.png | WA_DL | — | — | ⚠️ NO OUTPUT |
+
+---
+
+## Known Issues / Outstanding Work
+
+| Item | Detail |
+|------|--------|
+| **WA — NO OUTPUT** | `WA-DL.png` produces no XML output. The ObjectRecognition model may not be detecting `WA_DL` in the test image, or `Filter_WA_DL` is rejecting all records. Debug with `Kapish_debug.cfg` to check pre-OCR imagery. |
+| **VIC-DL-Back.png — NO OUTPUT** | Back face of the VIC card is not recognised (expected — the model is trained on the front face only). |
+| **NSW-DL-Test.png partial extraction** | Extracts `1474` instead of `11214255`. The DynamicRegion anchor scan likely lands on a different numeral region for this particular image layout. May require additional NSW anchor tuning or a second test image variant. |
+| **`Kapish_debug.cfg` — WA missing from CombineOCRResults** | `OCR_WA_DL_Licence_Number.Result` is not wired into `CombineOCRResults` in the debug config; WA OCR results are therefore absent from debug XML output. |
+| **TAS/QLD dual-detection confidence overlap** | ObjectRecognition occasionally returns a secondary low-confidence result for an adjacent state. The XSL `[1]` fix suppresses cross-contamination, but the secondary detection still travels through all filter chains, adding minor processing overhead. |
+
+---
+
+## Git History
+
+| Commit | Message |
+|--------|---------|
+| `e0cb5b6` | QLD and VIC Passing for DL Number |
+| `87418b4` | Fix NSW OCR: use digit-only CharacterTypes to ignore Licence No label |
+| `c3d228a` | Add pre-OCR debug images showing ROI rectangle before OCR runs |
+| `0949f4a` | Add README with project description and structure |
+| `13319b9` | Initial commit |
