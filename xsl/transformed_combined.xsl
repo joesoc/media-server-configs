@@ -126,6 +126,9 @@
                         <WA_DL_CONFIDENCE>
                             <xsl:value-of select="//record[trackname='OCR_WA_DL_Licence_Number.Result']/OCRResult/confidence"/>
                         </WA_DL_CONFIDENCE>
+                        <WA_DL_NAME>
+                            <xsl:value-of select="//record[trackname='OCR_WA_DL_Name.Result']/OCRResult/text"/>
+                        </WA_DL_NAME>
                     </xsl:if>
 
                     <!-- Metadata -->
