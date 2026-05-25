@@ -124,7 +124,7 @@
                     <!-- TAS Driver Licence (only shown when LICENSE_TYPE is TAS_DL) -->
                     <xsl:if test="(//ObjectRecognitionResult)[1]/identity/identifier = 'TAS_DL'">
                         <TAS_DL_NUMBER>
-                            <xsl:value-of select="//record[trackname='OCR_TAS_DL_Number.Result']/OCRResult/text"/>
+                            <xsl:value-of select="(//record[trackname='OCR_TAS_DL_Number.Result']/OCRResult/text)[1]"/>
                         </TAS_DL_NUMBER>
                         <TAS_CONFIDENCE>
                             <xsl:value-of select="//record[trackname='OCR_TAS_DL_Number.Result']/OCRResult/confidence"/>

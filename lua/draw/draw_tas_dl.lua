@@ -10,7 +10,7 @@ function draw(record)
              width = math.floor(rect.width), height = math.floor(rect.height)},
             4, rgb(0, 200, 220)  -- thick cyan border = OCR region
         )
-        local label = (type(rect.label) == "string" and rect.label) or "TOR"
+        local label = (type(rect.label) == "string" and rect.label) or "TAS DL"
         local tx = math.max(5, math.floor(rect.left))
         local ty = math.max(25, math.floor(rect.top) - 30)
         drawText(label, tx, ty, "DejaVuSans", 20, rgb(0, 0, 0), rgb(0, 200, 220))

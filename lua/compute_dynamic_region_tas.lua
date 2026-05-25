@@ -40,23 +40,23 @@ function rectangle(r)
     -- ObjectRecognition matches the "DRIVER LICENCE TASMANIA AUSTRALIA" banner
     -- at the top of the card, not the full card. Extrapolate the full card:
     --   Banner spans nearly the full card width but is only ~8% of the card height.
-    local card_left   = min_x - lw * 0.185
-    local card_top    = min_y
-    local card_width  = lw * 2.2
-    local card_height = lh * 10.35
+    local card_left   = min_x - lw * 0.175
+    local card_top    = min_y * 0.203
+    local card_width  = lw * 3
+    local card_height = lh * 11
 
     log(string.format("[Card] L:%.0f T:%.0f W:%.0f H:%.0f", card_left, card_top, card_width, card_height))
 
     -- === Licence Number ROI ===
-    -- The top-left "LICENCE NO. 5548604" has a patterned background that defeats OCR.
-    -- Target the larger, cleaner "5548604" in the centre row of the card instead
-    -- (~49% down, ~28% from left). The number spans roughly 28-50% of card width;
-    -- the previous 48% offset landed after the number, over the DOB date instead.
+    -- Target the "5548604" printed below the "LICENCE NO" label in the top-left
+    -- of the card body (~15% down from card top, ~1% from left edge).
+    -- This avoids the large centre-row number which sits adjacent to the DOB date
+    -- and causes OCR to bleed into "07 JUN 1965".
     local roi = {
-        left   = math.floor(card_left + card_width * 0.37),
-        top    = math.floor(card_top  + card_height * 0.45),
-        width  = math.floor(card_width * 0.23),
-        height = math.floor(card_height * 0.12),
+        left   = math.floor(card_left + card_width * 0.01),
+        top    = math.floor(card_top  + card_height * 0.15),
+        width  = math.floor(card_width * 0.15),
+        height = math.floor(card_height * 0.10),
         label  = "TAS_DL_Licence_Number"
     }
 
