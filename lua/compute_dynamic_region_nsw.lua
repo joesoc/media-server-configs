@@ -40,10 +40,10 @@ function rectangle(r)
     local lh = max_y - min_y
 
     -- === Tighter card estimation ===
-    local card_left   = min_x - lw * 0.53
-    local card_top    = min_y - lh * 0.04
+    local card_left   = min_x - lw * 0.60
+    local card_top    = min_y - lh * 0.01
     local card_width  = lw * 1.18
-    local card_height = lh * 4.3
+    local card_height = lh * 0.10
 
     log(string.format("[Card] L:%.0f T:%.0f W:%.0f H:%.0f", card_left, card_top, card_width, card_height))
 
@@ -52,7 +52,7 @@ function rectangle(r)
         left   = math.floor(card_left + card_width * 0.01),
         top    = math.floor(card_top  + card_height * 0.78),
         width  = math.floor(card_width * 0.33),
-        height = math.floor(card_height * 0.110),
+        height = math.floor(card_height ),
         label  = "NSW_DL_Licence_Number"
     }
 
