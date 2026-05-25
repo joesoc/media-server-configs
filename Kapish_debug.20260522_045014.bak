@@ -1,0 +1,151 @@
+[Session]
+Engine0  = Source
+Engine1  = ObjectRecognition
+Engine2  = RotateTask
+Engine3  = Filter_ACT_DL
+Engine4  = Filter_NSW_DL
+Engine5  = Filter_QLD_DL
+Engine6  = Filter_TAS_DL
+Engine7  = Filter_VIC_DL
+Engine8  = Filter_WA_DL
+
+Engine9  = DynamicRegion_ACT_DL_Number
+Engine10 = Draw_PreOCR_ACT
+Engine11 = SavePreOCR_ACT
+Engine12 = OCR_ACT_DL_Number
+Engine13 = WriteXML_ACT
+Engine14 = Response_ACT
+
+Engine15 = DynamicRegion_NSW_DL_Number
+Engine16 = Draw_PreOCR_NSW
+Engine17 = SavePreOCR_NSW
+Engine18 = OCR_NSW_DL_Number
+Engine19 = WriteXML_NSW
+Engine20 = Response_NSW
+
+Engine21 = DynamicRegion_QLD_DL_Number
+Engine22 = Draw_PreOCR_QLD
+Engine23 = SavePreOCR_QLD
+Engine24 = OCR_QLD_DL_Number
+Engine25 = WriteXML_QLD
+Engine26 = Response_QLD
+
+Engine27 = DynamicRegion_TAS_DL_Number
+Engine28 = Draw_PreOCR_TAS
+Engine29 = SavePreOCR_TAS
+Engine30 = OCR_TAS_DL_Number
+Engine31 = WriteXML_TAS
+Engine32 = Response_TAS
+
+Engine33 = DynamicRegion_VIC_DL_Number
+Engine34 = Draw_PreOCR_VIC
+Engine35 = SavePreOCR_VIC
+Engine36 = OCR_VIC_DL_Number
+Engine37 = WriteXML_VIC
+Engine38 = Response_VIC
+
+Engine39 = DynamicRegion_WA_DL_Licence_Number
+Engine40 = Draw_PreOCR_WA_DL_Licence_Number
+Engine41 = SavePreOCR_WA_DL_Licence_Number
+Engine42 = OCR_WA_DL_Licence_Number
+Engine43 = WriteXML_WA_Licence
+Engine44 = Response_WA_Licence
+
+Engine45 = DynamicRegion_WA_DL_Name
+Engine46 = Draw_PreOCR_WA_DL_Name
+Engine47 = SavePreOCR_WA_DL_Name
+Engine48 = OCR_WA_DL_Name
+Engine49 = WriteXML_WA_Name
+Engine50 = Response_WA_Name
+
+// === Per-State XML + Response ===
+
+[WriteXML_ACT]
+Type = XML
+Input = OCR_ACT_DL_Number.Result     // Or combine with ObjectRecognition if needed
+OutputPath = output/%source.filename.stem%_ACT.xml
+XSLTemplate = transformed_act.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_ACT_pre.xml
+
+[Response_ACT]
+Type = response
+Input = OCR_ACT_DL_Number.Result
+
+
+[WriteXML_NSW]
+Type = XML
+Input = OCR_NSW_DL_Number.Result
+OutputPath = output/%source.filename.stem%_NSW.xml
+XSLTemplate = transformed_nsw.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_NSW_pre.xml
+
+[Response_NSW]
+Type = response
+Input = OCR_NSW_DL_Number.Result
+
+
+[WriteXML_QLD]
+Type = XML
+Input = OCR_QLD_DL_Number.Result
+OutputPath = output/%source.filename.stem%_QLD.xml
+XSLTemplate = transformed_qld.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_QLD_pre.xml
+
+[Response_QLD]
+Type = response
+Input = OCR_QLD_DL_Number.Result
+
+
+[WriteXML_TAS]
+Type = XML
+Input = OCR_TAS_DL_Number.Result
+OutputPath = output/%source.filename.stem%_TAS.xml
+XSLTemplate = transformed_tas.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_TAS_pre.xml
+
+[Response_TAS]
+Type = response
+Input = OCR_TAS_DL_Number.Result
+
+
+[WriteXML_VIC]
+Type = XML
+Input = OCR_VIC_DL_Number.Result
+OutputPath = output/%source.filename.stem%_VIC.xml
+XSLTemplate = transformed_vic.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_VIC_pre.xml
+
+[Response_VIC]
+Type = response
+Input = OCR_VIC_DL_Number.Result
+
+
+[WriteXML_WA_Licence]
+Type = XML
+Input = OCR_WA_DL_Licence_Number.Result
+OutputPath = output/%source.filename.stem%_WA_Licence.xml
+XSLTemplate = transformed_wa_licence.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_WA_Licence_pre.xml
+
+[Response_WA_Licence]
+Type = response
+Input = OCR_WA_DL_Licence_Number.Result
+
+
+[WriteXML_WA_Name]
+Type = XML
+Input = OCR_WA_DL_Name.Result
+OutputPath = output/%source.filename.stem%_WA_Name.xml
+XSLTemplate = transformed_wa_name.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_WA_Name_pre.xml
+
+[Response_WA_Name]
+Type = response
+Input = OCR_WA_DL_Name.Result

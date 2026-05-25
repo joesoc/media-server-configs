@@ -4,6 +4,9 @@
 
     <xsl:output method="xml" indent="yes" encoding="UTF-8" omit-xml-declaration="yes"/>
 
+    <!-- Muenchian deduplication: collapse repeated OCR results that share the same id -->
+    <xsl:key name="ocr-by-id" match="OCRResult" use="id"/>
+
     <!-- XSLT 1.0 helper: recursively strips path segments to return the filename -->
     <xsl:template name="last-path-segment">
         <xsl:param name="path"/>
@@ -80,11 +83,31 @@
 
                     <!-- NSW Driver Licence (only shown when LICENSE_TYPE is NSW_DL) -->
                     <xsl:if test="(//ObjectRecognitionResult)[1]/identity/identifier = 'NSW_DL'">
+                        <!-- When multiple OCR results exist for the same inputPin, pick the one
+                             whose text contains the greatest number of digit characters -->
+                        <xsl:variable name="best_nsw_text">
+                            <xsl:for-each select="//record[trackname='OCR_NSW_DL_Number.Result']/OCRResult">
+                                <xsl:sort select="string-length(text) - string-length(translate(text, '0123456789', ''))"
+                                          data-type="number" order="descending"/>
+                                <xsl:if test="position() = 1">
+                                    <xsl:value-of select="text"/>
+                                </xsl:if>
+                            </xsl:for-each>
+                        </xsl:variable>
+                        <xsl:variable name="best_nsw_confidence">
+                            <xsl:for-each select="//record[trackname='OCR_NSW_DL_Number.Result']/OCRResult">
+                                <xsl:sort select="string-length(text) - string-length(translate(text, '0123456789', ''))"
+                                          data-type="number" order="descending"/>
+                                <xsl:if test="position() = 1">
+                                    <xsl:value-of select="confidence"/>
+                                </xsl:if>
+                            </xsl:for-each>
+                        </xsl:variable>
                         <NSW_DL_NUMBER>
-                            <xsl:value-of select="//record[trackname='OCR_NSW_DL_Number.Result']/OCRResult/text"/>
+                            <xsl:value-of select="$best_nsw_text"/>
                         </NSW_DL_NUMBER>
                         <NSW_CONFIDENCE>
-                            <xsl:value-of select="//record[trackname='OCR_NSW_DL_Number.Result']/OCRResult/confidence"/>
+                            <xsl:value-of select="$best_nsw_confidence"/>
                         </NSW_CONFIDENCE>
                     </xsl:if>
 
@@ -116,6 +139,12 @@
                         <VIC_DL_CONFIDENCE>
                             <xsl:value-of select="//record[trackname='OCR_VIC_DL_Number.Result']/OCRResult/confidence"/>
                         </VIC_DL_CONFIDENCE>
+                        <VIC_DL_NAME>
+                            <xsl:for-each select="//record[trackname='OCR_VIC_DL_Name.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])]">
+                                <xsl:if test="position() > 1"><xsl:text> </xsl:text></xsl:if>
+                                <xsl:value-of select="text"/>
+                            </xsl:for-each>
+                        </VIC_DL_NAME>
                     </xsl:if>
 
                     <!-- WA_DL Driver Licence -->
@@ -127,7 +156,7 @@
                             <xsl:value-of select="//record[trackname='OCR_WA_DL_Licence_Number.Result']/OCRResult/confidence"/>
                         </WA_DL_CONFIDENCE>
                         <WA_DL_NAME>
-                            <xsl:for-each select="//record[trackname='OCR_WA_DL_Name.Result']/OCRResult">
+                            <xsl:for-each select="//record[trackname='OCR_WA_DL_Name.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])]">
                                 <xsl:if test="position() > 1"><xsl:text> </xsl:text></xsl:if>
                                 <xsl:value-of select="text"/>
                             </xsl:for-each>
