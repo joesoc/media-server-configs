@@ -129,6 +129,12 @@
                         <TAS_CONFIDENCE>
                             <xsl:value-of select="//record[trackname='OCR_TAS_DL_Number.Result']/OCRResult/confidence"/>
                         </TAS_CONFIDENCE>
+                        <TAS_DL_NAME>
+                            <xsl:for-each select="//record[trackname='OCR_TAS_DL_Name.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])]">
+                                <xsl:if test="position() > 1"><xsl:text> </xsl:text></xsl:if>
+                                <xsl:value-of select="text"/>
+                            </xsl:for-each>
+                        </TAS_DL_NAME>
                     </xsl:if>
 
                     <!-- VIC_DL Driver Licence -->
