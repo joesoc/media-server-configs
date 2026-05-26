@@ -32,14 +32,17 @@ local CARD_H_FACTOR = 6.00   -- must match crop_card_nsw.lua
 
 -- Expiry Date ROI (fractions of RECONSTRUCTED card, see note above).
 -- Blue expiry panel: actual x=1160-1472, y=737-936 in the 1473×950 cropped card.
--- left=0.42  → 1100px  (60px left-margin before panel at x=1160)
--- top=0.82   → 812px   (just below the small "Expiry Date" label)
--- width=0.14 → 367px   right-edge=1467px (< 1473, within bounds)
--- height=0.10 → 99px   bottom=911px (< 950, within bounds)
+-- ROI targets the large date text only (below the "Expiry Date" label).
+-- ROI_TOP=0.86 positions the top edge just below the label line and below
+-- any watermark/name text that appeared above the blue panel in some cards
+-- (e.g. diagonal "Junhong ZHONG" stamp in Sample DL 2).
+-- ROI_WIDTH=0.18 extends the right edge to reach "12 DEC 2023" in the
+-- smallest card image (Sample DL 2, 1058px wide); right/bottom overflow for
+-- larger cards is clamped by MediaServer to the image boundary.
 local ROI_LEFT   = 0.42
-local ROI_TOP    = 0.82
-local ROI_WIDTH  = 0.14
-local ROI_HEIGHT = 0.10
+local ROI_TOP    = 0.86
+local ROI_WIDTH  = 0.18
+local ROI_HEIGHT = 0.15
 
 function rectangle(r)
     log("=== compute_dynamic_region_nsw_dl_expiry: called ===")
