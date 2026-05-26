@@ -207,11 +207,112 @@ Test harness: `code/unittestforOCRProdV2.py`
 
 | Item | Detail |
 |------|--------|
-| **WA — NO OUTPUT** | `WA-DL.png` produces no XML output. The ObjectRecognition model may not be detecting `WA_DL` in the test image, or `Filter_WA_DL` is rejecting all records. Debug with `Kapish_debug.cfg` to check pre-OCR imagery. |
 | **VIC-DL-Back.png — NO OUTPUT** | Back face of the VIC card is not recognised (expected — the model is trained on the front face only). |
-| **NSW-DL-Test.png partial extraction** | Extracts `1474` instead of `11214255`. The DynamicRegion anchor scan likely lands on a different numeral region for this particular image layout. May require additional NSW anchor tuning or a second test image variant. |
-| **`Kapish_debug.cfg` — WA missing from CombineOCRResults** | `OCR_WA_DL_Licence_Number.Result` is not wired into `CombineOCRResults` in the debug config; WA OCR results are therefore absent from debug XML output. |
 | **TAS/QLD dual-detection confidence overlap** | ObjectRecognition occasionally returns a secondary low-confidence result for an adjacent state. The XSL `[1]` fix suppresses cross-contamination, but the secondary detection still travels through all filter chains, adding minor processing overhead. |
+
+---
+
+## NSW DL Expiry Date Feature (branch: `feature/NSW-DL-Expiry`)
+
+**Completed:** 26 May 2026  
+**Branch:** `feature/NSW-DL-Expiry`  
+**Result:** All 3 NSW DL expiry-date test images passing (100 %)
+
+### What Was Added
+
+| Artefact | Purpose |
+|----------|---------|
+| `lua/compute_dynamic_region_nsw_dl_expiry.lua` | Computes the OCR ROI for the NSW DL expiry-date panel using the same setrectangle approach as the licence-number scripts |
+| `[DynamicRegion_NSW_DL_Expiry]` in `Kapish_debug.cfg` | Calls the Lua script to produce the expiry-date region |
+| `[Draw_PreOCR_NSW_DL_Expiry]` / `[SavePreOCR_NSW_DL_Expiry]` | Debug engines — save annotated pre-OCR image to `output/<name>_NSW_Expiry_preocr.png` |
+| `[OCR_NSW_DL_Expiry]` in `Kapish_debug.cfg` | OCR engine targeting the dynamic region; uses `CharacterTypes = uppercase, digit` and `UserDictionary = /data/ocr/enDates.txt` |
+| `data/ocr/enDates.txt` | Date vocabulary (month abbreviations, day numbers, years 1980–2050) mounted at `/data/ocr/` in the container |
+| `NSW_DL_EXPIRY` field in `xsl/transformed_combined.xsl` | Extracts the expiry date from the combined XML into a named output field |
+| `FieldSpec('NSW_DL_EXPIRY', ...)` in `code/unittestforOCRProdV2.py` | Wires the new field into the automated test harness |
+| `<expiry_date>` entries in `code/test_truth.xml` | Ground-truth values for all three NSW DL test images |
+
+### ROI Design
+
+The expiry-date panel sits in the **bottom-right** of the NSW DL card.  
+`compute_dynamic_region_nsw_dl_expiry.lua` uses the ObjectRecognition bounding-box geometry to
+reconstruct card dimensions and then addresses the panel with fractional offsets:
+
+```lua
+local ROI_LEFT   = 0.42   -- panel starts ~42 % across the card
+local ROI_TOP    = 0.86   -- panel starts ~86 % down the card
+local ROI_WIDTH  = 0.18   -- panel spans ~18 % of card width
+local ROI_HEIGHT = 0.15   -- panel spans ~15 % of card height (overflows → clamped)
+```
+
+`ROI_TOP = 0.86` was chosen to clear the diagonal "Junhong ZHONG" watermark text printed above
+the expiry panel on at least one sample card (watermark top ≈ 82–84 % of card height for that
+image).
+
+### Bugs Encountered and Fixed
+
+#### 1. `KeepOnly` deprecated in MediaServer 26.2.0
+`KeepOnly = <word list>` was removed from the OCR engine in this version; the server logs
+`KEEPONLY: Key deprecated` and ignores the setting.  
+**Fix:** Removed `KeepOnly`; retained only `UserDictionary`.
+
+#### 2. "Junhong ZHONG" watermark noise (Sample DL 2)
+With `ROI_TOP = 0.82` the top of the OCR region landed at approximately y = 546 px (82 % × 666 px
+card height), exactly where a diagonal name watermark is printed on the sample card. OCR read the
+watermark instead of the date.  
+**Fix:** Raised `ROI_TOP` to `0.86` (top ≈ y = 573 px), clearing the watermark.
+
+#### 3. "22 JUL 2015" bottom clipped (NSW-DL-Test)
+`ROI_HEIGHT = 0.10` gave a region too shallow to capture the descenders of the date text.  
+**Fix:** Extended to `ROI_HEIGHT = 0.15`.
+
+#### 4. "12 DEC 2023" right edge clipped (Sample DL 2)
+`ROI_WIDTH = 0.14` left the right digit of the date outside the region.  
+**Fix:** Widened to `ROI_WIDTH = 0.18` (right edge overflows and is clamped by MediaServer).
+
+#### 5. Truth XML used full month name ("22 JULY 2015")
+NSW DL cards print three-letter month abbreviations; the truth file had the full name.  
+**Fix:** Corrected to `22 JUL 2015` in `code/test_truth.xml`.
+
+#### 6. OCR returns "11" noise fragment before "28 MAY 2034" (NSW-DL)
+With `ROI_TOP = 0.86`, MediaServer's OCR engine returned **two** `OCRResult` records for the
+NSW-DL image:
+
+| # | text | fontSize | region |
+|---|------|----------|--------|
+| 1 | `11` | 23.75 | (1314, 856) 14×13 px |
+| 2 | `28 MAY 2034` | 45.82 | (1156, 878) 270×72 px |
+
+The original XSL used `(//record[...]/OCRResult/text)[1]`, which always picks record #1 ("11").  
+**Root cause:** A tiny noise glyph at y = 856 (just inside the ROI, above the date line) is
+detected as "11" by OCR before the date text proper.  
+**Fix:** Changed the XSL to sort `OCRResult` nodes by `fontSize` descending and take the first:
+
+```xml
+<xsl:for-each select="//record[trackname='OCR_NSW_DL_Expiry.Result']/OCRResult">
+    <xsl:sort select="number(fontSize)" data-type="number" order="descending"/>
+    <xsl:if test="position() = 1">
+        <xsl:value-of select="text"/>
+    </xsl:if>
+</xsl:for-each>
+```
+
+The large expiry-date text (fontSize ≈ 45) always outranks any noise fragment, making selection
+robust across all three test cards.
+
+### Test Results (26 May 2026 — branch `feature/NSW-DL-Expiry`)
+
+| Image | Type | Number | Expiry | Result |
+|-------|------|--------|--------|--------|
+| ACT-DL.png | ACT_DL | 0148103 ✓ | — | ✅ PASS |
+| NSW-DL.png | NSW_DL | 99473476 ✓ | 28 MAY 2034 ✓ | ✅ PASS |
+| NSW-DL-Test.png | NSW_DL | 11214255 ✓ | 22 JUL 2015 ✓ | ✅ PASS |
+| Sample DL 2.jpg | NSW_DL | 11208313 ✓ | 12 DEC 2023 ✓ | ✅ PASS |
+| QLD-DL.png | QLD_DL | 082835927 ✓ | — | ✅ PASS |
+| TAS-DL.png | TAS_DL | 5548604 ✓ | — | ✅ PASS |
+| VIC-DL-Front.jpg | VIC_DL | 987654321 ✓ | — | ✅ PASS |
+| WA-DL.png | WA_DL | 2049113 ✓ | — | ✅ PASS |
+
+**Pass rate: 8 / 8 (100 %)**
 
 ---
 
@@ -219,6 +320,12 @@ Test harness: `code/unittestforOCRProdV2.py`
 
 | Commit | Message |
 |--------|---------|
+| `4b68dd2` | All 3 NSW DL Expiry Date tests passing (100%) |
+| `59ee508` | 2 out of 3 test cases are now passing for NSW DL Expiry Date |
+| `e8da127` | 1 out of 3 tests for NSW DL Expiry Date passing |
+| `413708b` | TAS name fixed |
+| `2e8ebec` | NSW DL number passing |
+| `4162893` | Add .gitignore to exclude backup files |
 | `e0cb5b6` | QLD and VIC Passing for DL Number |
 | `87418b4` | Fix NSW OCR: use digit-only CharacterTypes to ignore Licence No label |
 | `c3d228a` | Add pre-OCR debug images showing ROI rectangle before OCR runs |
