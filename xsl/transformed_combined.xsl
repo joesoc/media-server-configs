@@ -110,7 +110,16 @@
                             <xsl:value-of select="$best_nsw_confidence"/>
                         </NSW_CONFIDENCE>
                         <NSW_DL_EXPIRY>
-                            <xsl:value-of select="(//record[trackname='OCR_NSW_DL_Expiry.Result']/OCRResult/text)[1]"/>
+                            <!-- Select the text from the OCR result with the largest fontSize.
+                                 Multiple results can be returned (e.g. a tiny noise fragment
+                                 before the large date text); the date line always has the
+                                 biggest font, so sorting descending picks it reliably. -->
+                            <xsl:for-each select="//record[trackname='OCR_NSW_DL_Expiry.Result']/OCRResult">
+                                <xsl:sort select="number(fontSize)" data-type="number" order="descending"/>
+                                <xsl:if test="position() = 1">
+                                    <xsl:value-of select="text"/>
+                                </xsl:if>
+                            </xsl:for-each>
                         </NSW_DL_EXPIRY>
                     </xsl:if>
 
