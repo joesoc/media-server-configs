@@ -1,7 +1,7 @@
 # Dynamic OCR Field Extraction from Identity Documents  
 ## Using IDOL MediaServer 26.2.0 — Engineering White Paper
 
-**Authors:** Engineering Team  
+**Authors:** Vinay Joseph
 **Date:** 26 May 2026  
 **Version:** 1.0  
 **Scope:** Australian Driver's Licence OCR pipeline — architecture, implementation, and lessons learned
