@@ -109,6 +109,9 @@
                         <NSW_CONFIDENCE>
                             <xsl:value-of select="$best_nsw_confidence"/>
                         </NSW_CONFIDENCE>
+                        <NSW_DL_EXPIRY>
+                            <xsl:value-of select="(//record[trackname='OCR_NSW_DL_Expiry.Result']/OCRResult/text)[1]"/>
+                        </NSW_DL_EXPIRY>
                     </xsl:if>
 
                     <!-- QLD Driver Licence (only shown when LICENSE_TYPE is QLD_DL) -->
