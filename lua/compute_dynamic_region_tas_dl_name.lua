@@ -7,7 +7,10 @@
 -- the TAS_DL model detects the banner strip on the left of the card.
 
 function rectangle(r)
-    log("=== TAS_DL Name Rectangle Script v1 ===")
+    log("=== TAS_DL Name Rectangle Script v2 (fixed 2026-05-26) ===")
+    -- Backup taken with ID 20260526_005758 before this change.
+    -- Revert with: code/ops/revert_tas_name_fix.sh 20260526_005758
+    -- See plan section "TAS Name Field Failure — Deep Dive Findings" + "Additional Configuration Levers".
 
     local result = r.ObjectRecognitionResult
                 or r.ObjectRecognitionResultAndImage
@@ -45,15 +48,16 @@ function rectangle(r)
 
     log(string.format("[Card] L:%.0f T:%.0f W:%.0f H:%.0f", card_left, card_top, card_width, card_height))
 
-    -- === Name ROI ===
-    -- "CITIZEN" (surname) and "JOHN DAVID" (given names) sit to the right of the
-    -- photo, starting at roughly 35% from the card left edge.
-    -- Both lines together span from ~13% to ~38% of card height.
+    -- === Name ROI (v3 - 2026-05-26) ===
+    -- Reduced height from 0.22 → 0.155. The 0.22 value was pulling in address
+    -- lines ("5 SAMPLE ROAD", "TREVALLYN 7250") below the name, visible in
+    -- debug/TAS-DL_tas_dl_name_pre_ocr.png. 0.155 covers "CITIZEN" + "JOHN DAVID"
+    -- with sufficient vertical padding for OCR without reaching the address block.
     local roi = {
-        left   = math.floor(card_left + card_width  * 0.25),
-        top    = math.floor(card_top  + card_height * 0.13),
-        width  = math.floor(card_width  * 0.25),
-        height = math.floor(card_height * 0.13),
+        left   = math.floor(card_left + card_width  * 0.22),
+        top    = math.floor(card_top  + card_height * 0.116),
+        width  = math.floor(card_width  * 0.28),
+        height = math.floor(card_height * 0.155),
         label  = "TAS_DL_Name"
     }
 

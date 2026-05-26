@@ -130,7 +130,9 @@
                             <xsl:value-of select="//record[trackname='OCR_TAS_DL_Number.Result']/OCRResult/confidence"/>
                         </TAS_CONFIDENCE>
                         <TAS_DL_NAME>
-                            <xsl:for-each select="//record[trackname='OCR_TAS_DL_Name.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])]">
+                            <!-- fontSize filter: banner-fringe artefacts (e.g. "LG" from "AUSTRALIA")
+                                 read at fontSize~9, real name chars are ~24-26. Threshold 15 excludes noise. -->
+                            <xsl:for-each select="//record[trackname='OCR_TAS_DL_Name.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])][fontSize > 15]">
                                 <xsl:if test="position() > 1"><xsl:text> </xsl:text></xsl:if>
                                 <xsl:value-of select="text"/>
                             </xsl:for-each>
