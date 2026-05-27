@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files>
+  <file>
+    <name>ACT-DL.png</name>
+    <passport_number>0148103</passport_number>
+  </file>
+  <file>
+    <name>NSW-DL-Test.png</name>
+    <passport_number>11214255</passport_number>
+    <expiry_date>22 JUL 2015</expiry_date>
+  </file>
+  <file>
+    <name>NSW-DL.png</name>
+    <passport_number>99473476</passport_number>
+    <expiry_date>28 MAY 2034</expiry_date>
+  </file>
+  <file>
+    <name>QLD-DL.png</name>
+    <passport_number>082835927</passport_number>
+  </file>
+  <file>
+    <name>Sample Driver Licence - NSW (Front) 2.jpg</name>
+    <passport_number>11208313</passport_number>
+    <expiry_date>12 DEC 2023</expiry_date>
+  </file>
+  <file>
+    <name>TAS-DL.png</name>
+    <passport_number>5548604</passport_number>
+    <person_name>CITIZEN JOHN DAVID</person_name>
+  </file>
+  <file>
+    <name>VIC-DL-Front.jpg</name>
+    <passport_number>987654321</passport_number>
+    <person_name>JANE CITIZEN</person_name>
+  </file>
+  <file>
+    <name>WA-DL.png</name>
+    <passport_number>2049113</passport_number>
+    <person_name>RACHEL DAVIS</person_name>
+  </file>
+</files>
