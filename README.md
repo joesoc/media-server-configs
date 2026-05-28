@@ -8,7 +8,7 @@ extraction of fields from Australian driver's licences (6 states/territories).
 | State | Fields extracted |
 |-------|-----------------|
 | ACT | Licence number |
-| NSW | Licence number, expiry date |
+| NSW | Licence number, expiry date, date of birth |
 | QLD | Licence number |
 | TAS | Licence number, name |
 | VIC | Licence number, name |
@@ -27,7 +27,7 @@ ObjectRecognition          Detects licence type (ACT_DL, NSW_DL, …) using the
 RotateTask                 Straightens the image to upright using the detected
   │                        boundary polygon.
   ├──► Filter_ACT_DL  ──► DynamicRegion ──► OCR (number)
-  ├──► Filter_NSW_DL  ──► DynamicRegion ──► CropCard ──► OCR (number, expiry)
+  ├──► Filter_NSW_DL  ──► DynamicRegion ──► CropCard ──► OCR (number, expiry, DOB)
   ├──► Filter_QLD_DL  ──► DynamicRegion ──► OCR (number)
   ├──► Filter_TAS_DL  ──► DynamicRegion ──► OCR (number, name)
   ├──► Filter_VIC_DL  ──► DynamicRegion ──► OCR (number, name)
@@ -78,7 +78,7 @@ State-specific fields:
 | State | Fields |
 |-------|--------|
 | ACT | `ACT_DL_NUMBER`, `ACT_CONFIDENCE` |
-| NSW | `NSW_DL_NUMBER`, `NSW_CONFIDENCE`, `NSW_DL_EXPIRY` |
+| NSW | `NSW_DL_NUMBER`, `NSW_CONFIDENCE`, `NSW_DL_EXPIRY`, `NSW_DL_DOB` |
 | QLD | `QLD_DL_NUMBER`, `QLD_CONFIDENCE` |
 | TAS | `TAS_DL_NUMBER`, `TAS_DL_NAME`, `TAS_CONFIDENCE` |
 | VIC | `VIC_DL_NUMBER`, `VIC_DL_NAME`, `VIC_CONFIDENCE` |
@@ -90,7 +90,7 @@ NSW images go through an extra crop step before OCR:
 
 1. `DynamicRegion_NSW_DL_Card` — computes the card boundary from the SIM2 polygon
 2. `CropCard_NSW` — crops to just the card face (removes background)
-3. Number and Expiry OCR both run on the cropped card coordinates
+3. Number, Expiry, and DOB OCR all run on the cropped card coordinates
 
 This improves OCR accuracy by removing irrelevant background regions and
 normalising the coordinate system for the ROI Lua scripts.
@@ -115,11 +115,18 @@ in its input record. ACT/QLD/TAS/VIC/WA scripts use `Filter_STATE_DL.Output`
 (the cropped card) — coordinates must therefore be expressed within the card
 frame, not the full image frame.
 
-### NSW Expiry — fontSize sort
-The NSW expiry region sometimes returns multiple OCR candidates. The date line has
-a significantly larger font than any noise fragment. The XSL sorts `OCRResult`
-elements by `fontSize` descending and selects `position() = 1` to reliably pick
-the date text.
+### NSW Expiry and DOB — fontSize sort
+The NSW expiry and DOB regions sometimes return multiple OCR candidates. The date
+line has a significantly larger font than any noise fragment. The XSL sorts
+`OCRResult` elements by `fontSize` descending and selects `position() = 1` to
+reliably pick the date text for both `NSW_DL_EXPIRY` and `NSW_DL_DOB`.
+
+### NSW DOB ROI
+The DOB field sits in the lower-left of the cropped card image. The ROI constants
+calibrated across all three NSW card variants are:
+`ROI_LEFT=0.00, ROI_TOP=0.86, ROI_WIDTH=0.41, ROI_HEIGHT=0.15`.
+The width of 0.41 stays just below the expiry panel boundary (`ROI_LEFT=0.42`)
+while covering the full date text on the narrowest card variant.
 
 ### QLD number normalisation
 QLD licence numbers are stored with spaces in some formats ("082 835 927") but
@@ -138,6 +145,7 @@ configurations/
 │   ├── compute_dynamic_region_act.lua
 │   ├── compute_dynamic_region_nsw_on_card.lua
 │   ├── compute_dynamic_region_nsw_dl_expiry.lua
+│   ├── compute_dynamic_region_nsw_dl_dob.lua
 │   ├── compute_dynamic_region_qld.lua
 │   ├── compute_dynamic_region_tas.lua
 │   ├── compute_dynamic_region_tas_dl_name.lua
@@ -175,3 +183,48 @@ from the XML and matching the first token (`NSW_DL` → `NSW`) to the state code
 the filename.
 
 Current pass rate: **8 / 8 (100%)**
+
+NSW DOB ground-truth values verified:
+- `NSW-DL-Test.png` → `18 MAR 1970`
+- `NSW-DL.png` → `28 DEC 1975`
+- `Sample DL 2.jpg` → `08 JAN 1992`
+
+## Performance (13 threads)
+
+MediaServer is configured with **`Threads=13` / `MaximumThreads=13`** in `mediaserver.cfg`,
+running on a host with **16 logical CPUs** and **62.1 GB RAM**.
+
+Benchmark run: **2026-05-28 07:15:16** — 8 test images, all states.
+
+### Summary
+
+| Metric | Value |
+|--------|-------|
+| Total images | 8 |
+| Pass / Fail | 8 / 0 |
+| Pass rate | **100%** |
+| Total wall time | **8.6 s** |
+| Avg per image | **~1.07 s** |
+| CPU avg (16 CPUs) | 13.4% (min 0.0%, max 26.2%) |
+| Memory peak | 9 418 MB (avg 9 393 MB — 16.0% of 62.1 GB) |
+| Disk read | 0.00 MB |
+| Disk write | 3.55 MB |
+
+### Per-image processing time
+
+| # | Image | State | Conf | Config time | Extract time | Result |
+|---|-------|-------|------|-------------|--------------|--------|
+| 1 | `ACT-DL.png` | ACT_DL | 95 | 0.293 s | 0.0001 s | PASS |
+| 2 | `NSW-DL-Test.png` | NSW_DL | 99 | 0.922 s | 0.0001 s | PASS |
+| 3 | `NSW-DL.png` | NSW_DL | 99 | 2.577 s | 0.0001 s | PASS |
+| 4 | `QLD-DL.png` | QLD_DL | 99 | 0.386 s | 0.0000 s | PASS |
+| 5 | `Sample Driver Licence - NSW (Front) 2.jpg` | NSW_DL | 99 | 1.001 s | 0.0000 s | PASS |
+| 6 | `TAS-DL.png` | TAS_DL | 98 | 0.925 s | 0.0000 s | PASS |
+| 7 | `VIC-DL-Front.jpg` | VIC_DL | 87 | 1.676 s | 0.0001 s | PASS |
+| 8 | `WA-DL.png` | WA_DL | 99 | 0.771 s | 0.0001 s | PASS |
+
+NSW cards are the slowest (0.922–2.577 s) due to the extra `CropCard` pre-processing step plus
+three separate OCR passes (number, expiry, DOB). All other states complete under 1 s.
+VIC is the second heaviest (1.676 s) owing to the two-region approach for number and name.
+"Config time" covers the full MediaServer engine chain; "extract time" is the XSL post-processing
+step and is negligible (< 1 ms) for all images.
