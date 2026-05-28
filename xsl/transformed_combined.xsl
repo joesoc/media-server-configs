@@ -121,6 +121,15 @@
                                 </xsl:if>
                             </xsl:for-each>
                         </NSW_DL_EXPIRY>
+                        <NSW_DL_DOB>
+                            <!-- Same font-size selection strategy as NSW_DL_EXPIRY. -->
+                            <xsl:for-each select="//record[trackname='OCR_NSW_DL_DOB.Result']/OCRResult">
+                                <xsl:sort select="number(fontSize)" data-type="number" order="descending"/>
+                                <xsl:if test="position() = 1">
+                                    <xsl:value-of select="text"/>
+                                </xsl:if>
+                            </xsl:for-each>
+                        </NSW_DL_DOB>
                     </xsl:if>
 
                     <!-- QLD Driver Licence (only shown when LICENSE_TYPE is QLD_DL) -->
