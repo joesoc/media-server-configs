@@ -8,11 +8,13 @@
     <name>NSW-DL-Test.png</name>
     <passport_number>11214255</passport_number>
     <expiry_date>22 JUL 2015</expiry_date>
+    <dob>18 MAR 1970</dob>
   </file>
   <file>
     <name>NSW-DL.png</name>
     <passport_number>99473476</passport_number>
     <expiry_date>28 MAY 2034</expiry_date>
+    <dob>28 DEC 1975</dob>
   </file>
   <file>
     <name>QLD-DL.png</name>
@@ -22,6 +24,7 @@
     <name>Sample Driver Licence - NSW (Front) 2.jpg</name>
     <passport_number>11208313</passport_number>
     <expiry_date>12 DEC 2023</expiry_date>
+    <dob>08 JAN 1992</dob>
   </file>
   <file>
     <name>TAS-DL.png</name>

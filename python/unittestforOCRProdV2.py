@@ -56,7 +56,8 @@ FieldSpec = namedtuple('FieldSpec', ['xml_tag', 'truth_tag', 'label'])
 _DOC_SCHEMA = {
     'ACT_DL':  [FieldSpec('ACT_DL_NUMBER',        'passport_number', 'Number')],
     'NSW_DL':  [FieldSpec('NSW_DL_NUMBER',         'passport_number', 'Number'),
-                FieldSpec('NSW_DL_EXPIRY',         'expiry_date',     'Expiry')],
+                FieldSpec('NSW_DL_EXPIRY',         'expiry_date',     'Expiry'),
+                FieldSpec('NSW_DL_DOB',            'dob',             'DOB')],
     'QLD_DL':  [FieldSpec('QLD_DL_NUMBER',         'passport_number', 'Number')],
     'TAS_DL':  [FieldSpec('TAS_DL_NUMBER',         'passport_number', 'Number'),
                 FieldSpec('TAS_DL_NAME',           'person_name',     'Name')],
