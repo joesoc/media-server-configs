@@ -1,19 +1,29 @@
+-- filter_qld_dl.lua
+-- Filters for QLD_DL with confidence 98 or higher
+
 function pred(rec)
     local obj = rec.ObjectRecognitionResult or rec.ObjectRecognitionResultAndImage
     if not obj then
-        log("filter_qld_dl: no ObjectRecognitionResult found in record, skipping")
+        log("filter_qld_dl: no ObjectRecognitionResult, skipping")
         return false
     end
 
-    local identifier = obj.identity and obj.identity.identifier or obj.name or "unknown"
-    log("filter_qld_dl: evaluating record with identifier='" .. tostring(identifier) .. "'")
+    local ident = obj.identity and obj.identity.identifier or obj.name or "unknown"
+    local confidence = obj.identity and obj.identity.confidence or 0
 
-    local matched = identifier == "QLD_DL"
+    log("filter_qld_dl: identifier='" .. tostring(ident) .. "', confidence=" .. tostring(confidence))
+
+    -- Check both identifier and minimum confidence
+    local matched = (ident == "QLD_DL") and (confidence >= 98)
 
     if matched then
-        log("filter_qld_dl: record PASSED filter (QLD_DL match)")
+        log("filter_qld_dl: PASSED (QLD_DL, confidence=" .. tostring(confidence) .. ")")
     else
-        log("filter_qld_dl: record REJECTED by filter")
+        if ident == "QLD_DL" then
+            log("filter_qld_dl: REJECTED (QLD_DL but confidence=" .. tostring(confidence) .. " < 98)")
+        else
+            log("filter_qld_dl: REJECTED (not QLD_DL)")
+        end
     end
 
     return matched
