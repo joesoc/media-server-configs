@@ -32,7 +32,7 @@ SINGLE_FILE = ''
 
 CONFIGS = ['Kapish_debug']
 LIVE_REPORT_HTML  = 'report_{config}.html'   # {config} is substituted at runtime
-XML_REPORT_HTML   = 'report_xml_output.html'
+XML_REPORT_HTML   = 'report_xml_outputv2.html'
 
 # MediaServer XSLT-transformed XML output directory
 MS_OUTPUT_DIR = '/home/ubuntu/projects/mediaserver/mediaserver/MediaServer_26.2.0_LINUX_X86_64/output'
@@ -42,8 +42,17 @@ API_URL_TEMPLATE = (
     'https://mediaserver-gpu.idoldemos.net:14000/action=process'
     '&Source={source_path}'
     '&ConfigName={config}'
-    '&Synchronous=true'
 )
+
+QUEUE_INFO_URL_TEMPLATE = (
+    'https://mediaserver-gpu.idoldemos.net:14000/action=queueInfo'
+    '&QueueName=process'
+    '&QueueAction=getStatus'
+    '&Token={token}'
+)
+
+POLL_INTERVAL = 0.5   # seconds between queue-status polls
+POLL_TIMEOUT  = 120   # seconds before abandoning a queued job
 
 
 # ====================== DOC SCHEMA ======================
@@ -172,10 +181,10 @@ def compare_image(doc_elem, truth_entry):
 
 
 def run_config(config_name, files):
-    """Submit each image to MediaServer via the live API and report timing/status."""
+    """Submit each image to MediaServer asynchronously and report queue timing/status."""
     results = []
     print(f"\n{'='*85}")
-    print(f"  Processing via API: {config_name}")
+    print(f"  Processing via API (async): {config_name}")
     print(f"{'='*85}")
 
     for file in files:
@@ -186,32 +195,63 @@ def run_config(config_name, files):
         print(f"  {file:<52}", end=' ', flush=True)
         t_start = time.perf_counter()
         try:
-            resp    = requests.get(api_url, timeout=60, verify=CERT)
-            elapsed = time.perf_counter() - t_start
+            # Submit job — MediaServer queues it and returns a token immediately
+            resp = requests.get(api_url, timeout=30, verify=CERT)
             if resp.status_code != 200:
-                status = f"HTTP {resp.status_code}"
-                icon   = '❌'
+                elapsed = time.perf_counter() - t_start
+                print(f"[{elapsed:.3f}s] ❌ HTTP {resp.status_code}")
+                results.append({'filename': file, 'status': f"HTTP {resp.status_code}", 'time': elapsed})
+                continue
+
+            root  = ET.fromstring(resp.text)
+            token = root.findtext('.//token')
+            if not token:
+                elapsed = time.perf_counter() - t_start
+                print(f"[{elapsed:.3f}s] ❌ No token in response")
+                results.append({'filename': file, 'status': 'NO_TOKEN', 'time': elapsed})
+                continue
+
+            # Poll the queue until the job finishes (or times out)
+            queue_url  = QUEUE_INFO_URL_TEMPLATE.format(token=quote(token))
+            deadline   = time.perf_counter() + POLL_TIMEOUT
+            status     = 'OK'
+            queue_time = None   # server-reported duration in seconds
+            while time.perf_counter() < deadline:
+                time.sleep(POLL_INTERVAL)
+                poll_resp = requests.get(queue_url, timeout=30, verify=CERT)
+                if poll_resp.status_code != 200:
+                    status = f"POLL_HTTP_{poll_resp.status_code}"
+                    break
+                poll_root  = ET.fromstring(poll_resp.text)
+                job_status = (poll_root.findtext('.//status') or '').lower()
+                if job_status in ('finished', 'complete'):
+                    # Extract server-reported queue duration (milliseconds → seconds)
+                    raw_dur = (poll_root.findtext('.//duration')
+                               or poll_root.findtext('.//elapsedtime'))
+                    if raw_dur:
+                        try:
+                            queue_time = float(raw_dur) / 1000.0
+                        except ValueError:
+                            pass
+                    break
+                if job_status in ('error', 'failed'):
+                    err_str = poll_root.findtext('.//errorstring') or 'unknown error'
+                    status  = f"MS_ERROR: {err_str[:120]}"
+                    break
             else:
-                # MediaServer always returns HTTP 200; check the XML body for errors
-                try:
-                    root = ET.fromstring(resp.text)
-                    ms_response = root.findtext('response') or root.findtext('{http://schemas.autonomy.com/aci/}response') or ''
-                    if ms_response.upper() == 'ERROR':
-                        err_str = root.findtext('.//errorstring') or 'unknown error'
-                        status  = f"MS_ERROR: {err_str[:120]}"
-                        icon    = '❌'
-                    else:
-                        status = 'OK'
-                        icon   = '✅'
-                except ET.ParseError:
-                    status = 'OK'
-                    icon   = '✅'
-            print(f"[{elapsed:.3f}s] {icon} {status}")
+                status = 'TIMEOUT'
+
+            elapsed      = time.perf_counter() - t_start
+            record_time  = queue_time if queue_time is not None else elapsed
+            time_label   = f"{queue_time:.3f}s(q)" if queue_time is not None else f"{elapsed:.3f}s"
+            icon         = '✅' if status == 'OK' else '❌'
+            print(f"[{time_label}] {icon} {status}")
+            results.append({'filename': file, 'status': status, 'time': record_time})
+
         except Exception as e:
             elapsed = time.perf_counter() - t_start
             print(f"[{elapsed:.3f}s] 💥 {e}")
-            status  = 'EXCEPTION'
-        results.append({'filename': file, 'status': status, 'time': elapsed})
+            results.append({'filename': file, 'status': 'EXCEPTION', 'time': elapsed})
 
     return results
 
