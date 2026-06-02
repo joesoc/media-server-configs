@@ -138,6 +138,19 @@
                                 <xsl:value-of select="text"/>
                             </xsl:for-each>
                         </NSW_DL_ADDRESS>
+                        <NSW_DL_NAME>
+                            <!-- Concatenate all name OCR tokens then strip any leading/trailing
+                                 punctuation artefacts (e.g. a "." from the banner bottom edge).
+                                 translate() removes period characters (which never appear in
+                                 an Australian DL name); normalize-space() collapses whitespace. -->
+                            <xsl:variable name="nsw_name_raw">
+                                <xsl:for-each select="//record[trackname='OCR_NSW_DL_Name.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])]">
+                                    <xsl:if test="position() > 1"><xsl:text> </xsl:text></xsl:if>
+                                    <xsl:value-of select="text"/>
+                                </xsl:for-each>
+                            </xsl:variable>
+                            <xsl:value-of select="normalize-space(translate($nsw_name_raw, '.', ''))"/>
+                        </NSW_DL_NAME>
                     </xsl:if>
 
                     <!-- QLD Driver Licence (only shown when LICENSE_TYPE is QLD_DL) -->

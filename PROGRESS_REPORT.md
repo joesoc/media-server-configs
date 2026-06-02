@@ -321,6 +321,91 @@ robust across all three test cards.
 | Commit | Message |
 |--------|---------|
 | `4b68dd2` | All 3 NSW DL Expiry Date tests passing (100%) |
+
+---
+
+## NSW DL Name Feature (branch: `feature/nsw-dl-name`)
+
+**Completed:** 2 June 2026  
+**Branch:** `feature/nsw-dl-name`  
+**Result:** All 3 NSW DL name test images passing (100 %)
+
+### What Was Added
+
+| Artefact | Purpose |
+|----------|---------|
+| `lua/compute_dynamic_region_nsw_dl_name.lua` | Computes the OCR ROI for the NSW DL name field (below the yellow banner, left half of card) |
+| `[DynamicRegion_NSW_DL_Name]` in `Kapish_debug.cfg` | Calls the Lua script to produce the name region |
+| `[Draw_PreOCR_NSW_DL_Name]` / `[SavePreOCR_NSW_DL_Name]` | Debug engines — save annotated pre-OCR image to `output/<name>_NSW_Name_preocr.png` |
+| `[OCR_NSW_DL_Name]` in `Kapish_debug.cfg` | OCR engine targeting the dynamic region |
+| `NSW_DL_NAME` field in `xsl/transformed_combined.xsl` | Extracts the name from the combined XML into a named output field |
+| `FieldSpec('NSW_DL_NAME', ...)` in `code/unittestforOCRProdV2.py` | Wires the new field into the automated test harness |
+| `<person_name>` entries in `code/test_truth.xml` | Ground-truth name values for all three NSW DL test images |
+
+### ROI Design
+
+The cardholder name sits immediately below the yellow "Driver Licence / New South Wales" banner,
+left half of the card. `compute_dynamic_region_nsw_dl_name.lua` uses the same reconstructed card
+geometry as the other NSW scripts (`CARD_W_FACTOR = 3.80`, `CARD_H_FACTOR = 6.00`) and targets:
+
+```lua
+local ROI_LEFT   = 0.00   -- flush with left edge
+local ROI_TOP    = 0.18   -- just below the banner (~19 % of card height)
+local ROI_WIDTH  = 0.27   -- wide enough for long names; clears Card Number panel on right
+local ROI_HEIGHT = 0.10   -- single name line with headroom
+```
+
+### Bugs Encountered and Fixed
+
+#### 1. `CharacterTypes` restriction silently rejected all results on NSW-DL.png
+
+**Problem:** Setting `CharacterTypes = uppercase, lowercase` in `[OCR_NSW_DL_Name]` caused the
+OCR engine to produce **zero output records** for `NSW-DL.png`. The engine started and stopped
+normally (confirmed in the engine log) but emitted no `OCRResult` nodes, leaving `<NSW_DL_NAME/>`
+empty in the combined XML. The other two NSW cards (`NSW-DL-Test.png`, `Sample DL 2.jpg`) passed
+because their lighter backgrounds yielded higher per-character OCR confidence.
+
+**Root cause:** On the bold black text over the grey background of `NSW-DL.png`, the OCR engine's
+per-character confidence scores were borderline. The `CharacterTypes` filter rejects any word
+where detected characters don't cleanly match the permitted types; combined with
+`WordRejectThreshold = 40`, every word in the name ROI was silently dropped.
+
+**Fix:**
+- Removed `CharacterTypes` entirely (all character types accepted — consistent with VIC/WA name OCR config).
+- Lowered `WordRejectThreshold` from `40` to `20`.
+
+#### 2. XSL `fontSize` filter blocked all NSW name results
+
+**Problem:** The initial XSL for `NSW_DL_NAME` included `[fontSize > 12]` to filter out
+banner-fringe artefacts. The name ROI on `NSW-DL.png` is tightly bounded, so the engine only
+returned very few (or zero after the `CharacterTypes` fix propagated) records, and the `fontSize`
+guard further narrowed results unnecessarily.
+
+**Fix:** Removed the `[fontSize > 12]` predicate from the `NSW_DL_NAME` XSL selector. The ROI is
+small enough that banner noise is not a concern.
+
+### Test Results (2 June 2026 — branch `feature/nsw-dl-name`)
+
+| Image | Type | Number | Expiry | DOB | Address | Name | Result |
+|-------|------|--------|--------|-----|---------|------|--------|
+| ACT-DL.png | ACT_DL | 0148103 ✓ | — | — | — | — | ✅ PASS |
+| NSW-DL.png | NSW_DL | 99473476 ✓ | 28 MAY 2034 ✓ | 28 DEC 1975 ✓ | 1 SAMPLE ST… ✓ | JACK MCCRAW ✓ | ✅ PASS |
+| NSW-DL-Test.png | NSW_DL | 11214255 ✓ | 22 JUL 2015 ✓ | 18 MAR 1970 ✓ | 22 THE NORTH… ✓ | Daenerys TARGARYEN ✓ | ✅ PASS |
+| Sample DL 2.jpg | NSW_DL | 11208313 ✓ | 12 DEC 2023 ✓ | 08 JAN 1992 ✓ | 150 TODMAN… ✓ | Junhong ZHONG ✓ | ✅ PASS |
+| QLD-DL.png | QLD_DL | 082835927 ✓ | — | — | — | — | ✅ PASS |
+| TAS-DL.png | TAS_DL | 5548604 ✓ | — | — | — | CITIZEN JOHN DAVID ✓ | ✅ PASS |
+| VIC-DL-Front.jpg | VIC_DL | 987654321 ✓ | — | — | — | JANE CITIZEN ✓ | ✅ PASS |
+| WA-DL.png | WA_DL | 2049113 ✓ | — | — | — | RACHEL DAVIS ✓ | ✅ PASS |
+
+**Pass rate: 8 / 8 (100 %)**
+
+---
+
+## Git History
+
+| Commit | Message |
+|--------|---------|
+| `4b68dd2` | All 3 NSW DL Expiry Date tests passing (100%) |
 | `59ee508` | 2 out of 3 test cases are now passing for NSW DL Expiry Date |
 | `e8da127` | 1 out of 3 tests for NSW DL Expiry Date passing |
 | `413708b` | TAS name fixed |
