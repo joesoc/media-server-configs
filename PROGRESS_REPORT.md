@@ -14,7 +14,7 @@ territories:
 | State | Identifier | Status |
 |-------|-----------|--------|
 | Australian Capital Territory | `ACT_DL` | ✅ Passing |
-| New South Wales | `NSW_DL` | ✅ Passing (most images) |
+| New South Wales | `NSW_DL` | ✅ Passing (number, expiry, DOB, address) |
 | Queensland | `QLD_DL` | ✅ Passing |
 | Tasmania | `TAS_DL` | ✅ Passing |
 | Victoria | `VIC_DL` | ✅ Passing (front face) |

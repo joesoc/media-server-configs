@@ -130,6 +130,14 @@
                                 </xsl:if>
                             </xsl:for-each>
                         </NSW_DL_DOB>
+                        <NSW_DL_ADDRESS>
+                            <!-- Concatenate all address OCR tokens (street line then suburb line)
+                                 in document order, separated by spaces. Deduplicate by id first. -->
+                            <xsl:for-each select="//record[trackname='OCR_NSW_DL_Address.Result']/OCRResult[generate-id() = generate-id(key('ocr-by-id', id)[1])]">
+                                <xsl:if test="position() > 1"><xsl:text> </xsl:text></xsl:if>
+                                <xsl:value-of select="text"/>
+                            </xsl:for-each>
+                        </NSW_DL_ADDRESS>
                     </xsl:if>
 
                     <!-- QLD Driver Licence (only shown when LICENSE_TYPE is QLD_DL) -->
