@@ -8,7 +8,7 @@ extraction of fields from Australian driver's licences (6 states/territories).
 | State | Fields extracted |
 |-------|-----------------|
 | ACT | Licence number |
-| NSW | Licence number, expiry date, date of birth |
+| NSW | Licence number, expiry date, date of birth, address |
 | QLD | Licence number |
 | TAS | Licence number, name |
 | VIC | Licence number, name |
@@ -27,7 +27,7 @@ ObjectRecognition          Detects licence type (ACT_DL, NSW_DL, …) using the
 RotateTask                 Straightens the image to upright using the detected
   │                        boundary polygon.
   ├──► Filter_ACT_DL  ──► DynamicRegion ──► OCR (number)
-  ├──► Filter_NSW_DL  ──► DynamicRegion ──► CropCard ──► OCR (number, expiry, DOB)
+  ├──► Filter_NSW_DL  ──► DynamicRegion ──► CropCard ──► OCR (number, expiry, DOB, address)
   ├──► Filter_QLD_DL  ──► DynamicRegion ──► OCR (number)
   ├──► Filter_TAS_DL  ──► DynamicRegion ──► OCR (number, name)
   ├──► Filter_VIC_DL  ──► DynamicRegion ──► OCR (number, name)
@@ -78,7 +78,7 @@ State-specific fields:
 | State | Fields |
 |-------|--------|
 | ACT | `ACT_DL_NUMBER`, `ACT_CONFIDENCE` |
-| NSW | `NSW_DL_NUMBER`, `NSW_CONFIDENCE`, `NSW_DL_EXPIRY`, `NSW_DL_DOB` |
+| NSW | `NSW_DL_NUMBER`, `NSW_CONFIDENCE`, `NSW_DL_EXPIRY`, `NSW_DL_DOB`, `NSW_DL_ADDRESS` |
 | QLD | `QLD_DL_NUMBER`, `QLD_CONFIDENCE` |
 | TAS | `TAS_DL_NUMBER`, `TAS_DL_NAME`, `TAS_CONFIDENCE` |
 | VIC | `VIC_DL_NUMBER`, `VIC_DL_NAME`, `VIC_CONFIDENCE` |
@@ -128,6 +128,19 @@ calibrated across all three NSW card variants are:
 The width of 0.41 stays just below the expiry panel boundary (`ROI_LEFT=0.42`)
 while covering the full date text on the narrowest card variant.
 
+### NSW Address ROI
+The address field (street line + suburb/state/postcode line) sits in the upper-left
+body of the cropped card, below the holder name and above the Licence No. row.
+ROI constants calibrated across all three NSW card variants:
+`ROI_LEFT=0.00, ROI_TOP=0.27, ROI_WIDTH=0.27, ROI_HEIGHT=0.22`.
+The width of 0.27 (~40% of reconstructed card) captures the full 4-digit postcode
+while staying well clear of the waratah flower centred around ~47–50% of card width.
+OCR settings use `OCRMode=auto`, `ProcessTextElements=True`, and
+`CharacterTypes = uppercase, digit, punctuation`. The `punctuation` type is required
+because some cards print street types with a trailing comma (e.g. `AVE,`); without
+it the comma causes the entire token to fall below `WordRejectThreshold` and be
+dropped from the result.
+
 ### QLD number normalisation
 QLD licence numbers are stored with spaces in some formats ("082 835 927") but
 the reference data has no spaces ("082835927"). The XSL strips spaces using
@@ -146,6 +159,7 @@ configurations/
 │   ├── compute_dynamic_region_nsw_on_card.lua
 │   ├── compute_dynamic_region_nsw_dl_expiry.lua
 │   ├── compute_dynamic_region_nsw_dl_dob.lua
+│   ├── compute_dynamic_region_nsw_dl_address.lua
 │   ├── compute_dynamic_region_qld.lua
 │   ├── compute_dynamic_region_tas.lua
 │   ├── compute_dynamic_region_tas_dl_name.lua
@@ -189,6 +203,11 @@ NSW DOB ground-truth values verified:
 - `NSW-DL.png` → `28 DEC 1975`
 - `Sample DL 2.jpg` → `08 JAN 1992`
 
+NSW Address ground-truth values verified:
+- `NSW-DL-Test.png` → `22 THE NORTH WINTERFELL NSW 2000`
+- `NSW-DL.png` → `1 SAMPLE ST SAMPLE TOWN NSW 2000`
+- `Sample DL 2.jpg` → `150 TODMAN AVE KENSINGTON NSW 2033`
+
 ## Performance (13 threads)
 
 MediaServer is configured with **`Threads=13` / `MaximumThreads=13`** in `mediaserver.cfg`,
@@ -224,7 +243,7 @@ Benchmark run: **2026-05-28 07:15:16** — 8 test images, all states.
 | 8 | `WA-DL.png` | WA_DL | 99 | 0.771 s | 0.0001 s | PASS |
 
 NSW cards are the slowest (0.922–2.577 s) due to the extra `CropCard` pre-processing step plus
-three separate OCR passes (number, expiry, DOB). All other states complete under 1 s.
+four separate OCR passes (number, expiry, DOB, address). All other states complete under 1 s.
 VIC is the second heaviest (1.676 s) owing to the two-region approach for number and name.
 "Config time" covers the full MediaServer engine chain; "extract time" is the XSL post-processing
 step and is negligible (< 1 ms) for all images.

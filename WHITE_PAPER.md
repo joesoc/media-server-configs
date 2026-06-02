@@ -61,7 +61,9 @@ RotateTask               ← corrects card orientation to upright
   ├─► Filter_ACT_DL  → Combine_ACT → DynamicRegion_ACT → OCR_ACT
   ├─► Filter_NSW_DL  → Combine_NSW → CropCard_NSW
   │                                       ├─► DynamicRegion_NSW_Number  → OCR_NSW_Number
-  │                                       └─► DynamicRegion_NSW_Expiry  → OCR_NSW_Expiry
+  │                                       ├─► DynamicRegion_NSW_Expiry  → OCR_NSW_Expiry
+  │                                       ├─► DynamicRegion_NSW_DOB     → OCR_NSW_DOB
+  │                                       └─► DynamicRegion_NSW_Address → OCR_NSW_Address
   ├─► Filter_VIC_DL  → Combine_VIC → DynamicRegion_VIC → OCR_VIC
   ├─► Filter_WA_DL   → Combine_WA  → DynamicRegion_WA  → OCR_WA
   └─► Filter_QLD_DL  → Combine_QLD → DynamicRegion_QLD → OCR_QLD
@@ -356,6 +358,43 @@ or number.
 
 ---
 
+### Bug 7: Street Type Token Dropped Due to Trailing Comma (`AVE,` → missing)
+
+**Symptom:** Sample DL 2 address returned `150 TODMAN KENSINGTON NSW 2033` — the street type
+`AVE` was completely absent from the output despite the pre-OCR debug image showing it clearly
+inside the ROI.  
+**Root cause:** The card prints `150 TODMAN AVE,` with a trailing comma. With
+`CharacterTypes = uppercase, digit`, the OCR engine cannot represent a comma, so the token `AVE,`
+fails recognition. Because punctuation characters were not permitted, the whole word was scored
+below `WordRejectThreshold = 40` and dropped entirely from the result — not just the comma.  
+**Fix:** Added `punctuation` to `CharacterTypes` in `OCR_NSW_DL_Address`:
+```
+CharacterTypes = uppercase, digit, punctuation
+```
+**Generalisation:** When an OCR field returns a result that is clearly visible in the pre-OCR
+debug image but absent from the output, check `CharacterTypes`. If the printed text contains any
+character class not listed (comma, hyphen, apostrophe, slash), OCR will fail to represent the
+character and the engine may reject the entire token. The fix is to add the missing class rather
+than relying on the engine to silently strip the character.
+
+---
+
+### Bug 8: Postcode Final Digit Clipped (ROI Right Edge Too Narrow)
+
+**Symptom:** All three NSW address results were missing the last digit of the postcode:
+`...NSW 200` instead of `...NSW 2000`, `...NSW 2C` instead of `...NSW 2033`.  
+**Root cause:** `ROI_WIDTH = 0.22` placed the right edge at ~32% of the reconstructed card width.
+The 4-digit postcode extends to approximately 38–40% of card width across all cards, so the final
+digit was outside the ROI and never seen by OCR.  
+**Fix:** Widened `ROI_WIDTH` from `0.22` to `0.27`, moving the right edge to ~40% of card width —
+enough to capture the full postcode while maintaining a ~7% gap before the waratah flower at ~47%.  
+**Generalisation:** When the rightmost characters of a field are consistently missing, the ROI
+right edge is clipped. Because MediaServer silently clamps overflow to the image boundary, widening
+beyond the field is safe. Calibrate against the narrowest card variant (smallest `lw`) to ensure
+coverage at all resolutions.
+
+---
+
 ## 7. Debugging Methodology
 
 ### 7.1 Pre-OCR Debug Images
@@ -462,19 +501,21 @@ predictable (e.g., expiry dates spanning many years).
 | 21 May 2026 | 75 % (6/8) | Initial implementation; WA and NSW-DL-Test failing |
 | 22 May 2026 | 87.5 % (7/8) | WA and TAS name fixed; NSW-DL-Test still partial |
 | 26 May 2026 | **100 % (8/8)** | NSW DL Expiry Date feature complete; all fields correct |
+| 29 May 2026 | **100 % (8/8)** | NSW DOB feature added; all fields correct |
+| 2 Jun 2026 | **100 % (8/8)** | NSW Address feature added (ROI width + punctuation fixes) |
 
 ### Per-Image Field Coverage
 
-| Image | Type | Licence Number | Name | Expiry Date |
-|-------|------|:--------------:|:----:|:-----------:|
-| ACT-DL.png | ACT_DL | ✅ 0148103 | — | — |
-| NSW-DL.png | NSW_DL | ✅ 99473476 | — | ✅ 28 MAY 2034 |
-| NSW-DL-Test.png | NSW_DL | ✅ 11214255 | — | ✅ 22 JUL 2015 |
-| Sample DL 2.jpg | NSW_DL | ✅ 11208313 | — | ✅ 12 DEC 2023 |
-| QLD-DL.png | QLD_DL | ✅ 082835927 | — | — |
-| TAS-DL.png | TAS_DL | ✅ 5548604 | ✅ CITIZEN JOHN DAVID | — |
-| VIC-DL-Front.jpg | VIC_DL | ✅ 987654321 | ✅ JANE CITIZEN | — |
-| WA-DL.png | WA_DL | ✅ 2049113 | ✅ RACHEL DAVIS | — |
+| Image | Type | Licence Number | Name | Expiry Date | DOB | Address |
+|-------|------|:--------------:|:----:|:-----------:|:---:|:-------:|
+| ACT-DL.png | ACT_DL | ✅ 0148103 | — | — | — | — |
+| NSW-DL.png | NSW_DL | ✅ 99473476 | — | ✅ 28 MAY 2034 | ✅ 28 DEC 1975 | ✅ 1 SAMPLE ST SAMPLE TOWN NSW 2000 |
+| NSW-DL-Test.png | NSW_DL | ✅ 11214255 | — | ✅ 22 JUL 2015 | ✅ 18 MAR 1970 | ✅ 22 THE NORTH WINTERFELL NSW 2000 |
+| Sample DL 2.jpg | NSW_DL | ✅ 11208313 | — | ✅ 12 DEC 2023 | ✅ 08 JAN 1992 | ✅ 150 TODMAN AVE, KENSINGTON NSW 2033 |
+| QLD-DL.png | QLD_DL | ✅ 082835927 | — | — | — | — |
+| TAS-DL.png | TAS_DL | ✅ 5548604 | ✅ CITIZEN JOHN DAVID | — | — | — |
+| VIC-DL-Front.jpg | VIC_DL | ✅ 987654321 | ✅ JANE CITIZEN | — | — | — |
+| WA-DL.png | WA_DL | ✅ 2049113 | ✅ RACHEL DAVIS | — | — | — |
 
 ---
 
@@ -483,11 +524,12 @@ predictable (e.g., expiry dates spanning many years).
 | Item | Detail |
 |------|--------|
 | **Extend expiry date to other states** | The NSW expiry date pattern (DynamicRegion → OCR with fontSize-sorted XSL) can be replicated for VIC, QLD, TAS, WA, and ACT. The main work is calibrating ROI fractions per card type. |
-| **Add date of birth extraction** | Same approach; the DOB field is consistently positioned on most Australian DL layouts. |
+| **Add date of birth extraction** | ✅ Completed 29 May 2026 for NSW. Same approach for other states. |
+| **Add address extraction** | ✅ Completed 2 Jun 2026 for NSW. Key lessons: include `punctuation` in `CharacterTypes`; validate ROI width covers the full postcode on the narrowest card. |
 | **Confidence-weighted field selection** | Where a card type can have multiple competing detections (e.g., TAS vs VIC), consider weighting OCR results by both `fontSize` and OCR `confidence` to further reduce noise. |
 | **Handle rotated text** | Some cards include text printed at angles (e.g., diagonal watermarks). The OCR `angle` field in the result can be used to identify and exclude angled detections. |
 | **Per-state ROI validation suite** | Maintain a per-state collection of at least three real card images at different resolutions. Run the full test harness on every commit. |
-| **Production `Kapish.cfg` parity** | The expiry date engines added in `Kapish_debug.cfg` should be ported to the production `Kapish.cfg` once the ROI constants are confirmed stable across a broader image set. |
+| **Production `Kapish.cfg` parity** | The expiry date, DOB, and address engines added in `Kapish_debug.cfg` should be ported to the production `Kapish.cfg` once the ROI constants are confirmed stable across a broader image set. |
 
 ---
 
@@ -511,6 +553,43 @@ Calibration reference:
 
 The `ROI_TOP = 0.86` value was chosen to clear a diagonal name watermark on Sample DL 2 that
 extends from approximately y = 546 to y = 565 (82–85 % of card height).
+
+---
+
+## Appendix C — NSW DL Address ROI Constants
+
+```lua
+-- lua/compute_dynamic_region_nsw_dl_address.lua
+local ROI_LEFT   = 0.00   -- left edge of address block (flush with card left)
+local ROI_TOP    = 0.27   -- top of address block ≈ 27 % of card height (below name)
+local ROI_WIDTH  = 0.27   -- right edge ≈ 27 % of card width (clears waratah flower at ~47 %)
+local ROI_HEIGHT = 0.22   -- covers two address lines
+```
+
+OCR configuration:
+```
+CharacterTypes = uppercase, digit, punctuation
+WordRejectThreshold = 40
+OCRMode = auto
+ProcessTextElements = True
+```
+
+`punctuation` is required to preserve tokens containing trailing commas (e.g., `AVE,`).
+
+Calibration notes:
+
+| Card | Issue found | Fix |
+|------|------------|-----|
+| All three | Last postcode digit clipped | Widened `ROI_WIDTH` from 0.22 → 0.27 |
+| Sample DL 2 | `AVE,` token dropped entirely | Added `punctuation` to `CharacterTypes` |
+
+Ground-truth values:
+
+| Card | Address |
+|------|---------|
+| NSW-DL.png | `1 SAMPLE ST SAMPLE TOWN NSW 2000` |
+| NSW-DL-Test.png | `22 THE NORTH WINTERFELL NSW 2000` |
+| Sample DL 2.jpg | `150 TODMAN AVE, KENSINGTON NSW 2033` |
 
 ---
 
