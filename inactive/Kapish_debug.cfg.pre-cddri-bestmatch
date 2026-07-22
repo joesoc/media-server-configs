@@ -1,0 +1,625 @@
+// Kapish_debug.cfg
+// Pipeline (no Combine steps):
+//   Source
+//   → ObjectRecognition          (detect DL type; SIM2 is rotation-invariant)
+//   → RotateTask                  (straighten image using detected boundary)
+//   → Filter_<STATE>              (Input = RotateTask.Output, so rotated image
+//                                  is carried through; no Combine needed)
+//   → DynamicRegion_<FIELD>       (Lua computes the OCR region from the boundary)
+//   → Draw_PreOCR_<STATE>         (debug: annotate the crop region on the image)
+//   → SavePreOCR_<STATE>          (debug: write annotated image to output/)
+//   → OCR_<FIELD>                 (OCR the computed region)
+//   → CombineOCRResults           (merge all state OCR results)
+//   → WriteCombinedXML            (XSLT → structured XML)
+//   → Response
+
+[Session]
+Engine0  = Source
+Engine1  = ObjectRecognition
+Engine2  = RotateTask
+Engine3  = Filter_ACT_DL
+Engine4  = Filter_NSW_DL
+Engine5  = DynamicRegion_NSW_DL_Card
+Engine6  = CropCard_NSW
+Engine7  = SaveCard_NSW
+Engine8  = Filter_QLD_DL
+Engine9  = Filter_TAS_DL
+Engine10 = Filter_VIC_DL
+Engine11 = Filter_WA_DL
+Engine12 = DynamicRegion_ACT_DL_Number
+Engine13 = Draw_PreOCR_ACT
+Engine14 = SavePreOCR_ACT
+Engine15 = OCR_ACT_DL_Number
+Engine16 = DynamicRegion_NSW_DL_Number
+Engine17 = Draw_PreOCR_NSW
+Engine18 = SavePreOCR_NSW
+Engine19 = OCR_NSW_DL_Number
+Engine20 = DynamicRegion_NSW_DL_Expiry
+Engine21 = Draw_PreOCR_NSW_DL_Expiry
+Engine22 = SavePreOCR_NSW_DL_Expiry
+Engine23 = OCR_NSW_DL_Expiry
+Engine24 = DynamicRegion_NSW_DL_DOB
+Engine25 = Draw_PreOCR_NSW_DL_DOB
+Engine26 = SavePreOCR_NSW_DL_DOB
+Engine27 = OCR_NSW_DL_DOB
+Engine28 = DynamicRegion_NSW_DL_Address
+Engine29 = Draw_PreOCR_NSW_DL_Address
+Engine30 = SavePreOCR_NSW_DL_Address
+Engine31 = OCR_NSW_DL_Address
+Engine32 = DynamicRegion_NSW_DL_Name
+Engine33 = Draw_PreOCR_NSW_DL_Name
+Engine34 = SavePreOCR_NSW_DL_Name
+Engine35 = OCR_NSW_DL_Name
+Engine36 = DynamicRegion_QLD_DL_Number
+Engine37 = Draw_PreOCR_QLD
+Engine38 = SavePreOCR_QLD
+Engine39 = OCR_QLD_DL_Number
+Engine40 = DynamicRegion_TAS_DL_Number
+Engine41 = Draw_PreOCR_TAS
+Engine42 = SavePreOCR_TAS
+Engine43 = OCR_TAS_DL_Number
+Engine44 = DynamicRegion_TAS_DL_Name
+Engine45 = Draw_PreOCR_TAS_DL_Name
+Engine46 = SavePreOCR_TAS_DL_Name
+Engine47 = OCR_TAS_DL_Name
+Engine48 = DynamicRegion_VIC_DL_Number
+Engine49 = Draw_PreOCR_VIC
+Engine50 = SavePreOCR_VIC
+Engine51 = OCR_VIC_DL_Number
+Engine52 = DynamicRegion_VIC_DL_Name
+Engine53 = Draw_PreOCR_VIC_DL_Name
+Engine54 = SavePreOCR_VIC_DL_Name
+Engine55 = OCR_VIC_DL_Name
+Engine56 = DynamicRegion_WA_DL_Licence_Number
+Engine57 = Draw_PreOCR_WA_DL_Licence_Number
+Engine58 = SavePreOCR_WA_DL_Licence_Number
+Engine59 = OCR_WA_DL_Licence_Number
+Engine60 = DynamicRegion_WA_DL_Name
+Engine61 = Draw_PreOCR_WA_DL_Name
+Engine62 = SavePreOCR_WA_DL_Name
+Engine63 = OCR_WA_DL_Name
+Engine64 = CombineOCRResults_ACT
+Engine65 = WriteCombinedXML_ACT
+Engine66 = CombineOCRResults_NSW
+Engine67 = WriteCombinedXML_NSW
+Engine68 = CombineOCRResults_QLD
+Engine69 = WriteCombinedXML_QLD
+Engine70 = CombineOCRResults_TAS
+Engine71 = WriteCombinedXML_TAS
+Engine72 = CombineOCRResults_VIC
+Engine73 = WriteCombinedXML_VIC
+Engine74 = CombineOCRResults_WA
+Engine75 = WriteCombinedXML_WA
+Engine76 = Response
+
+[Source]
+Type = image
+
+// ── Detect document type (rotation-invariant) ─────────────────────────────────
+[ObjectRecognition]
+Type = objectrecognition
+Database = Documents
+Geometry = SIM2
+MinimumMatchPercentage=75
+
+// ── Rotate image to upright orientation using detected boundary ────────────────
+[RotateTask]
+Type = rotate
+Input = ObjectRecognition.ResultWithSource
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+// Input = RotateTask.Output so the rotated image is embedded in each filter''s
+// output record — the DynamicRegion Lua can access it as
+// r.ObjectRecognitionResultAndImage without a separate Combine step.
+
+[Filter_ACT_DL]
+Type = filter
+Input = RotateTask.Output
+LuaScript = filters/filter_act_dl.lua
+
+[Filter_NSW_DL]
+Type = filter
+Input = RotateTask.Output
+LuaScript = filters/filter_nsw_dl.lua
+
+[Filter_QLD_DL]
+Type = filter
+Input = RotateTask.Output
+LuaScript = filters/filter_qld_dl.lua
+
+[Filter_TAS_DL]
+Type = filter
+Input = RotateTask.Output
+LuaScript = filters/filter_tas_dl.lua
+
+[Filter_VIC_DL]
+Type = filter
+Input = RotateTask.Output
+LuaScript = filters/filter_vic_dl.lua
+
+[Filter_WA_DL]
+Type = filter
+Input = RotateTask.Output
+LuaScript = filters/filter_wa_dl.lua
+
+
+// ── ACT ───────────────────────────────────────────────────────────────────────
+[DynamicRegion_ACT_DL_Number]
+Type = setrectangle
+Input = Filter_ACT_DL.Output
+LuaScript = compute_dynamic_region_act.lua
+
+[Draw_PreOCR_ACT]
+Type = Draw
+Input = DynamicRegion_ACT_DL_Number.Output
+LuaScript = draw/draw_act_dl.lua
+
+[SavePreOCR_ACT]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_ACT.Output
+OutputPath = output/%source.filename.stem%_ACT_preocr.png
+
+[OCR_ACT_DL_Number]
+Type = OCR
+Input = DynamicRegion_ACT_DL_Number.Output
+Region = Input
+Languages = en
+CharacterTypes = uppercase, digit
+WordRejectThreshold = 60
+OCRMode = document
+NumParallel=6
+
+
+// ── NSW ───────────────────────────────────────────────────────────────────────
+[DynamicRegion_NSW_DL_Card]
+Type = setrectangle
+Input = Filter_NSW_DL.Output
+LuaScript = crop_card_nsw.lua
+
+[CropCard_NSW]
+Type = crop
+Input = DynamicRegion_NSW_DL_Card.Output
+
+[SaveCard_NSW]
+Type = ImageEncoder
+ImageInput = CropCard_NSW.Output
+OutputPath = output/%source.filename.stem%_nsw_card.png
+
+[DynamicRegion_NSW_DL_Number]
+Type = setrectangle
+Input = CropCard_NSW.Output
+LuaScript = compute_dynamic_region_nsw_on_card.lua
+
+[Draw_PreOCR_NSW]
+Type = Draw
+Input = DynamicRegion_NSW_DL_Number.Output
+LuaScript = draw/draw_nsw_dl.lua
+
+[SavePreOCR_NSW]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_NSW.Output
+OutputPath = output/%source.filename.stem%_NSW_preocr.png
+
+[OCR_NSW_DL_Number]
+Type = OCR
+Input = DynamicRegion_NSW_DL_Number.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+NumParallel=6
+
+
+// ── NSW Expiry Date ───────────────────────────────────────────────────────────
+[DynamicRegion_NSW_DL_Expiry]
+Type = setrectangle
+Input = CropCard_NSW.Output
+LuaScript = compute_dynamic_region_nsw_dl_expiry.lua
+
+[Draw_PreOCR_NSW_DL_Expiry]
+Type = Draw
+Input = DynamicRegion_NSW_DL_Expiry.Output
+LuaScript = draw/draw_nsw_dl.lua
+
+[SavePreOCR_NSW_DL_Expiry]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_NSW_DL_Expiry.Output
+OutputPath = output/%source.filename.stem%_NSW_Expiry_preocr.png
+
+[OCR_NSW_DL_Expiry]
+Type = OCR
+Input = DynamicRegion_NSW_DL_Expiry.Output
+Region = Input
+Languages = en
+// NSW expiry format: DD MMM YYYY or DD MMMM YYYY (e.g. "28 MAY 2034", "22 JULY 2015")
+// uppercase covers month names; digit covers day and year.
+CharacterTypes = uppercase, digit
+WordRejectThreshold = 50
+OCRMode = document
+// Bias recognition toward date vocabulary (months, days, years).
+// enDates.txt is in /data/ocr (listed in AllowedInputDirectories).
+// KeepOnly is deprecated in this version — use UserDictionary only.
+UserDictionary = /data/ocr/enDates.txt
+NumParallel=6
+
+
+// ── NSW Address ──────────────────────────────────────────────────────────────
+[DynamicRegion_NSW_DL_Address]
+Type = setrectangle
+Input = CropCard_NSW.Output
+LuaScript = compute_dynamic_region_nsw_dl_address.lua
+
+[Draw_PreOCR_NSW_DL_Address]
+Type = Draw
+Input = DynamicRegion_NSW_DL_Address.Output
+LuaScript = draw/draw_nsw_dl.lua
+
+[SavePreOCR_NSW_DL_Address]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_NSW_DL_Address.Output
+OutputPath = output/%source.filename.stem%_NSW_Address_preocr.png
+
+[OCR_NSW_DL_Address]
+Type = OCR
+Input = DynamicRegion_NSW_DL_Address.Output
+Region = Input
+Languages = en
+// NSW address: two lines of uppercase text — street, suburb, state, postcode.
+// punctuation is included so trailing commas (e.g. "AVE,") are not rejected.
+CharacterTypes = uppercase, digit, punctuation
+WordRejectThreshold = 40
+OCRMode = auto
+ProcessTextElements = True
+NumParallel=6
+
+
+// ── NSW Date of Birth ─────────────────────────────────────────────────────────
+[DynamicRegion_NSW_DL_DOB]
+Type = setrectangle
+Input = CropCard_NSW.Output
+LuaScript = compute_dynamic_region_nsw_dl_dob.lua
+
+[Draw_PreOCR_NSW_DL_DOB]
+Type = Draw
+Input = DynamicRegion_NSW_DL_DOB.Output
+LuaScript = draw/draw_nsw_dl.lua
+
+[SavePreOCR_NSW_DL_DOB]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_NSW_DL_DOB.Output
+OutputPath = output/%source.filename.stem%_NSW_DOB_preocr.png
+
+[OCR_NSW_DL_DOB]
+Type = OCR
+Input = DynamicRegion_NSW_DL_DOB.Output
+Region = Input
+Languages = en
+// NSW DOB format: DD MMM YYYY or DD MMMM YYYY (e.g. "28 DEC 1975", "3 JUNE 1990")
+// uppercase covers month names; digit covers day and year.
+CharacterTypes = uppercase, digit
+WordRejectThreshold = 50
+OCRMode = document
+// Bias recognition toward date vocabulary (months, days, years).
+UserDictionary = /data/ocr/enDates.txt
+NumParallel=6
+
+
+// ── NSW Name ─────────────────────────────────────────────────────────────────
+[DynamicRegion_NSW_DL_Name]
+Type = setrectangle
+Input = CropCard_NSW.Output
+LuaScript = compute_dynamic_region_nsw_dl_name.lua
+
+[Draw_PreOCR_NSW_DL_Name]
+Type = Draw
+Input = DynamicRegion_NSW_DL_Name.Output
+LuaScript = draw/draw_nsw_dl.lua
+
+[SavePreOCR_NSW_DL_Name]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_NSW_DL_Name.Output
+OutputPath = output/%source.filename.stem%_NSW_Name_preocr.png
+
+[OCR_NSW_DL_Name]
+Type = OCR
+Input = DynamicRegion_NSW_DL_Name.Output
+Region = Input
+Languages = en
+// OCRMode=document treats the whole ROI as a text block without running
+// the text-element detector first. This is necessary for NSW-DL.png where
+// the watermark/grey background causes ProcessTextElements to produce no hits.
+WordRejectThreshold = 20
+OCRMode = document
+NumParallel=6
+
+
+// ── QLD ───────────────────────────────────────────────────────────────────────
+[DynamicRegion_QLD_DL_Number]
+Type = setrectangle
+Input = Filter_QLD_DL.Output
+LuaScript = compute_dynamic_region_qld.lua
+
+[Draw_PreOCR_QLD]
+Type = Draw
+Input = DynamicRegion_QLD_DL_Number.Output
+LuaScript = draw/draw_qld_dl.lua
+
+[SavePreOCR_QLD]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_QLD.Output
+OutputPath = output/%source.filename.stem%_QLD_preocr.png
+
+[OCR_QLD_DL_Number]
+Type = OCR
+Input = DynamicRegion_QLD_DL_Number.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+NumParallel=6
+
+
+// ── TAS ───────────────────────────────────────────────────────────────────────
+[DynamicRegion_TAS_DL_Number]
+Type = setrectangle
+Input = Filter_TAS_DL.Output
+LuaScript = compute_dynamic_region_tas.lua
+
+[Draw_PreOCR_TAS]
+Type = Draw
+Input = DynamicRegion_TAS_DL_Number.Output
+LuaScript = draw/draw_tas_dl.lua
+
+[SavePreOCR_TAS]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_TAS.Output
+OutputPath = output/%source.filename.stem%_TAS_preocr.png
+
+[OCR_TAS_DL_Number]
+Type = OCR
+Input = DynamicRegion_TAS_DL_Number.Output
+Region = Input
+Languages = en
+NumParallel=6
+
+[DynamicRegion_TAS_DL_Name]
+Type = setrectangle
+Input = Filter_TAS_DL.Output
+LuaScript = compute_dynamic_region_tas_dl_name.lua
+
+[Draw_PreOCR_TAS_DL_Name]
+Type = draw
+Input = DynamicRegion_TAS_DL_Name.Output
+LuaScript = draw/draw_tas_dl.lua
+
+[SavePreOCR_TAS_DL_Name]
+Type = imageencoder
+ImageInput = Draw_PreOCR_TAS_DL_Name.Output
+OutputPath = output/debug/%source.filename.stem%_tas_dl_name_pre_ocr.png
+
+[OCR_TAS_DL_Name]
+Type = OCR
+Input = Draw_PreOCR_TAS_DL_Name.Output
+Region = Input
+Languages = en
+WordRejectThreshold = 50
+OCRMode = auto
+CharacterTypes=uppercase
+ProcessTextElements = True
+NumParallel=6
+// NOTE: 2026-05-26 - Added ProcessTextElements + aligned settings with production Kapish.cfg
+// to improve name extraction on TAS (and VIC/WA). Part of "configurations we can change"
+// investigation for TAS name unit test failures. See plan.
+
+// ── VIC ───────────────────────────────────────────────────────────────────────
+[DynamicRegion_VIC_DL_Number]
+Type = setrectangle
+Input = Filter_VIC_DL.Output
+LuaScript = compute_dynamic_region_vic.lua
+
+[Draw_PreOCR_VIC]
+Type = Draw
+Input = DynamicRegion_VIC_DL_Number.Output
+LuaScript = draw/draw_vic_dl.lua
+
+[SavePreOCR_VIC]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_VIC.Output
+OutputPath = output/%source.filename.stem%_VIC_preocr.png
+
+[OCR_VIC_DL_Number]
+Type = OCR
+Input = DynamicRegion_VIC_DL_Number.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+DisabledCharacters=' '
+KeepOnly=purenumbers
+NumParallel=6
+
+// ── VIC Name ──────────────────────────────────────────────────────────────────
+[DynamicRegion_VIC_DL_Name]
+Type = setrectangle
+Input = Filter_VIC_DL.Output
+LuaScript = compute_dynamic_region_vic_dl_name.lua
+
+[Draw_PreOCR_VIC_DL_Name]
+Type = Draw
+Input = DynamicRegion_VIC_DL_Name.Output
+LuaScript = draw/draw_vic_dl.lua
+
+[SavePreOCR_VIC_DL_Name]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_VIC_DL_Name.Output
+OutputPath = output/%source.filename.stem%_VIC_Name_preocr.png
+
+[OCR_VIC_DL_Name]
+Type = OCR
+Input = DynamicRegion_VIC_DL_Name.Output
+Region = Input
+Languages = en
+WordRejectThreshold = 40
+OCRMode = auto
+ProcessTextElements = True
+NumParallel=6
+
+
+// ── WA Licence Number ─────────────────────────────────────────────────────────
+[DynamicRegion_WA_DL_Licence_Number]
+Type = setrectangle
+Input = Filter_WA_DL.Output
+LuaScript = compute_dynamic_region_wa_dl_licence_number.lua
+
+[Draw_PreOCR_WA_DL_Licence_Number]
+Type = Draw
+Input = DynamicRegion_WA_DL_Licence_Number.Output
+LuaScript = draw/draw_wa_dl.lua
+
+[SavePreOCR_WA_DL_Licence_Number]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_WA_DL_Licence_Number.Output
+OutputPath = output/%source.filename.stem%_WA_Licence_preocr.png
+
+[OCR_WA_DL_Licence_Number]
+Type = OCR
+Input = DynamicRegion_WA_DL_Licence_Number.Output
+Region = Input
+Languages = en
+CharacterTypes = digit
+WordRejectThreshold = 60
+OCRMode = document
+NumParallel=6
+
+
+// ── WA Name ───────────────────────────────────────────────────────────────────
+[DynamicRegion_WA_DL_Name]
+Type = setrectangle
+Input = Filter_WA_DL.Output
+LuaScript = compute_dynamic_region_wa_dl_name.lua
+
+[Draw_PreOCR_WA_DL_Name]
+Type = Draw
+Input = DynamicRegion_WA_DL_Name.Output
+LuaScript = draw/draw_wa_dl.lua
+
+[SavePreOCR_WA_DL_Name]
+Type = ImageEncoder
+ImageInput = Draw_PreOCR_WA_DL_Name.Output
+OutputPath = output/%source.filename.stem%_WA_Name_preocr.png
+
+[OCR_WA_DL_Name]
+Type = OCR
+Input = DynamicRegion_WA_DL_Name.Output
+Region = Input
+Languages = en
+WordRejectThreshold = 40
+OCRMode = auto
+ProcessTextElements = True
+NumParallel=6
+
+
+// ── Per-state combine and write ───────────────────────────────────────────────────────────────
+// The Combine engine only accepts leaf result types (OCR, ObjectRecognition, etc.)
+// as secondary inputs — it cannot chain other Combine outputs.
+//
+// Each per-state Combine uses Filter_STATE_DL.Output as its PRIMARY input.
+// The Filter only produces records when the detected document type matches the
+// state, so exactly one Combine fires per image — eliminating spurious per-state
+// XML files.  ObjectRecognition.Result is included as a SECONDARY input so the
+// XSL can still access //ObjectRecognitionResult for LICENSE_TYPE / confidence.
+// OCR results follow as additional secondaries (tracknames preserved).
+
+
+// ── ACT ──────────────────────────────────────────────────────────────────────────
+[CombineOCRResults_ACT]
+Type = combine
+Input = Filter_ACT_DL.Output,ObjectRecognition.Result,OCR_ACT_DL_Number.Result
+
+[WriteCombinedXML_ACT]
+Type = XML
+Input = CombineOCRResults_ACT.Output
+OutputPath = output/%source.filename.stem%_ACT_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_ACT_pre.xml
+
+
+// ── NSW ──────────────────────────────────────────────────────────────────────────
+[CombineOCRResults_NSW]
+Type = combine
+Input = Filter_NSW_DL.Output,ObjectRecognition.Result,OCR_NSW_DL_Number.Result,OCR_NSW_DL_Expiry.Result,OCR_NSW_DL_DOB.Result,OCR_NSW_DL_Address.Result,OCR_NSW_DL_Name.Result
+
+[WriteCombinedXML_NSW]
+Type = XML
+Input = CombineOCRResults_NSW.Output
+OutputPath = output/%source.filename.stem%_NSW_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_NSW_pre.xml
+
+
+// ── QLD ──────────────────────────────────────────────────────────────────────────
+[CombineOCRResults_QLD]
+Type = combine
+Input = Filter_QLD_DL.Output,ObjectRecognition.Result,OCR_QLD_DL_Number.Result
+
+[WriteCombinedXML_QLD]
+Type = XML
+Input = CombineOCRResults_QLD.Output
+OutputPath = output/%source.filename.stem%_QLD_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_QLD_pre.xml
+
+
+// ── TAS ──────────────────────────────────────────────────────────────────────────
+[CombineOCRResults_TAS]
+Type = combine
+Input = Filter_TAS_DL.Output,ObjectRecognition.Result,OCR_TAS_DL_Number.Result,OCR_TAS_DL_Name.Result
+
+[WriteCombinedXML_TAS]
+Type = XML
+Input = CombineOCRResults_TAS.Output
+OutputPath = output/%source.filename.stem%_TAS_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_TAS_pre.xml
+
+
+// ── VIC ──────────────────────────────────────────────────────────────────────────
+[CombineOCRResults_VIC]
+Type = combine
+Input = Filter_VIC_DL.Output,ObjectRecognition.Result,OCR_VIC_DL_Number.Result,OCR_VIC_DL_Name.Result
+
+[WriteCombinedXML_VIC]
+Type = XML
+Input = CombineOCRResults_VIC.Output
+OutputPath = output/%source.filename.stem%_VIC_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_VIC_pre.xml
+
+
+// ── WA ───────────────────────────────────────────────────────────────────────────
+[CombineOCRResults_WA]
+Type = combine
+Input = Filter_WA_DL.Output,ObjectRecognition.Result,OCR_WA_DL_Licence_Number.Result,OCR_WA_DL_Name.Result
+
+[WriteCombinedXML_WA]
+Type = XML
+Input = CombineOCRResults_WA.Output
+OutputPath = output/%source.filename.stem%_WA_combined.xml
+XSLTemplate = transformed_combined.xsl
+SavePreXML = true
+XMLOutputPath = output/%source.filename.stem%_WA_pre.xml
+
+
+// ── Response (takes all per-state combines; only the matching state has data) ─
+[Response]
+Type = response
+Input = CombineOCRResults_ACT.Output,CombineOCRResults_NSW.Output,CombineOCRResults_QLD.Output,CombineOCRResults_TAS.Output,CombineOCRResults_VIC.Output,CombineOCRResults_WA.Output
+
