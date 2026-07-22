@@ -17,13 +17,13 @@ function pred(rec)
     local matched = (
         (ident == "ACT_DL") or 
         (obj.IdentityData and obj.IdentityData.metadata and obj.IdentityData.metadata.documentType == "ACT")
-    ) and (confidence >= 98)
+    ) and (confidence >= 95)
 
     if matched then
         log("filter_act_dl: PASSED (ACT_DL, confidence=" .. tostring(confidence) .. ")")
     else
         if ident == "ACT_DL" or (obj.IdentityData and obj.IdentityData.metadata and obj.IdentityData.metadata.documentType == "ACT") then
-            log("filter_act_dl: REJECTED (ACT_DL match but confidence=" .. tostring(confidence) .. " < 98)")
+            log("filter_act_dl: REJECTED (ACT_DL match but confidence=" .. tostring(confidence) .. " < 95)")
         else
             log("filter_act_dl: REJECTED (not ACT_DL)")
         end

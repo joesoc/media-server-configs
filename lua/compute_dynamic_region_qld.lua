@@ -73,9 +73,9 @@ function rectangle(r)
     -- Approximate position: x 65-98%, y 3-14%
     local roi = {
         left   = math.floor(card_left + card_width  * 0.65),
-        top    = math.floor(card_top  + card_height * 0.03),
-        width  = math.floor(card_width  * 0.33),
-        height = math.floor(card_height * 0.11),
+        top    = math.floor(card_top  + card_height * 0.04),
+        width  = math.floor(card_width  * 0.31),
+        height = math.floor(card_height * 0.12),
         label  = "QLD_DL_Licence_Number"
     }
 
